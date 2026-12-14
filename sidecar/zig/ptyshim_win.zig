@@ -364,7 +364,7 @@ export fn ptyshim_child_status(master: c_int) c_int {
         var code: DWORD = 0;
         if (GetExitCodeProcess(s.process, &code) == 0) return -3;
         // exited: encode exit code + 1000 so 42 becomes 1042
-        return @intCast(@as(c_int, @intCast(code)) + 1000);
+        return if (code > 0x7fffffff) -@as(c_int, @intCast(code & 0xffff)) else @intCast(@as(c_int, @intCast(code)) + 1000);
     }
     if (w == 0x102) return 0; // WAIT_TIMEOUT: still running
     return -4;
