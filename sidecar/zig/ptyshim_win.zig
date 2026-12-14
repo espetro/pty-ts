@@ -330,10 +330,11 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
         _ = CloseHandle(out_read);
         return -1;
     }
-    // conpty duplicated its ends during creation; the host copies close once
-    // the child holds the console, keeping in_write and out_read for IO.
-    _ = CloseHandle(in_read);
-    _ = CloseHandle(out_write);
+    // NOTE: deliberately not closing in_read/out_write here. If the console
+    // host duplicates them lazily rather than at CreatePseudoConsole time,
+    // closing them drops the input channel — the interactive-shell instant
+    // exit under test. Leaking two handles per session is acceptable while
+    // the hypothesis is tested.
 
     var job: ?HANDLE = makeKillOnCloseJob();
     if (job) |j| {
