@@ -61,6 +61,7 @@ extern "kernel32" fn CreateJobObjectW(lpJobAttributes: ?*const anyopaque, lpName
 extern "kernel32" fn AssignProcessToJobObject(hJob: HANDLE, hProcess: HANDLE) c_int;
 extern "kernel32" fn TerminateJobObject(hJob: HANDLE, uExitCode: u32) c_int;
 extern "kernel32" fn SetInformationJobObject(hJob: HANDLE, JobObjectInformationClass: c_int, lpJobObjectInformation: *const anyopaque, cbJobObjectInformationLength: DWORD) c_int;
+extern "kernel32" fn SetHandleInformation(hObject: HANDLE, dwMask: DWORD, dwFlags: DWORD) c_int;
 extern "kernel32" fn MultiByteToWideChar(cp: u32, dwFlags: DWORD, lpMultiByteStr: [*]const u8, cbMultiByte: c_int, lpWideCharStr: ?[*]u16, cchWideChar: c_int) c_int;
 
 const PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE: usize = 0x00020016;
@@ -68,6 +69,13 @@ const EXTENDED_STARTUPINFO_PRESENT: DWORD = 0x00080000;
 const CREATE_UNICODE_ENVIRONMENT: DWORD = 0x00000400;
 const WAIT_OBJECT_0: DWORD = 0;
 const CP_UTF8: u32 = 65001;
+const HANDLE_FLAG_INHERIT: DWORD = 0x00000001;
+
+const SECURITY_ATTRIBUTES = extern struct {
+    nLength: DWORD,
+    lpSecurityDescriptor: ?*const anyopaque,
+    bInheritHandle: c_int,
+};
 const JobObjectExtendedLimitInformation: c_int = 9;
 const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: DWORD = 0x2000;
 
@@ -242,12 +250,20 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
     var in_write: HANDLE = undefined;
     var out_read: HANDLE = undefined;
     var out_write: HANDLE = undefined;
-    if (CreatePipe(&in_read, &in_write, null, 0) == 0) return -1;
-    if (CreatePipe(&out_read, &out_write, null, 0) == 0) {
+    var sa = SECURITY_ATTRIBUTES{
+        .nLength = @sizeOf(SECURITY_ATTRIBUTES),
+        .lpSecurityDescriptor = null,
+        .bInheritHandle = 1,
+    };
+    if (CreatePipe(&in_read, &in_write, &sa, 0) == 0) return -1;
+    if (CreatePipe(&out_read, &out_write, &sa, 0) == 0) {
         _ = CloseHandle(in_read);
         _ = CloseHandle(in_write);
         return -1;
     }
+
+    _ = SetHandleInformation(in_write, HANDLE_FLAG_INHERIT, 0);
+    _ = SetHandleInformation(out_read, HANDLE_FLAG_INHERIT, 0);
 
     var hpc: HPCON = undefined;
     const size = COORD{ .X = @intCast(cols), .Y = @intCast(rows) };
@@ -297,7 +313,7 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
         @ptrCast(&cmdline16),
         null,
         null,
-        0,
+        1,
         EXTENDED_STARTUPINFO_PRESENT | env_flag,
         use_env,
         @ptrCast(&cwd16),
