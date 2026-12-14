@@ -96,8 +96,7 @@ pub fn main() u8 {
         const cst = ptyshim_child_status(master);
         if (cst != 0 and exit_try == 9999) {
             exit_try = tries;
-            std.debug.print("child exited at try {d} (total {d}, wrote {})
-", .{ tries, total, wrote });
+            std.debug.print("child exited at try {d} (total {d}, wrote {})\n", .{ tries, total, wrote });
         }
         if (std.mem.indexOf(u8, buf[0..total], "win-smoke-ok") != null) break;
         Sleep(50);
