@@ -37,11 +37,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: install zig
-        shell: bash
+        shell: pwsh
         run: |
-          curl -sL -o zig.zip https://ziglang.org/download/0.16.0/zig-x86_64-windows-0.16.0.zip
-          unzip -q zig.zip -d /c/zigdir
-          echo "C:/zigdir/zig-x86_64-windows-0.16.0" >> "$GITHUB_PATH"
+          Invoke-WebRequest -Uri https://ziglang.org/download/0.16.0/zig-x86_64-windows-0.16.0.zip -OutFile zig.zip
+          Expand-Archive zig.zip -DestinationPath C:\zigdir
+          echo "C:\zigdir\zig-x86_64-windows-0.16.0" >> "$env:GITHUB_PATH"
       - name: build shim + smoke driver
         shell: bash
         run: |
