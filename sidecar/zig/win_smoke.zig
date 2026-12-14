@@ -84,8 +84,10 @@ pub fn main() u8 {
     var tries: usize = 0;
     var wrote = false;
     while (tries < 100) : (tries += 1) {
-        if (!wrote or tries % 40 == 0) {
-            _ = ptyshim_write(master, "echo win-smoke-ok\r\n", 19);
+        // first write only after the console emitted its init sequences —
+        // input written during conhost startup can race the channel setup
+        if ((total > 0 and !wrote) or (wrote and tries % 40 == 0)) {
+            _ = ptyshim_write(master, "echo win-smoke-ok\r", 18);
             wrote = true;
         }
         const got = ptyshim_read(master, buf[total..].ptr, buf.len - total);
