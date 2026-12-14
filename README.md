@@ -1,0 +1,121 @@
+# ptylib
+
+Pseudo-terminal management for JavaScript runtimes with pluggable backends.
+
+The host process loads no native addons. Terminals live in a small sidecar
+process that speaks a framed binary protocol over stdin/stdout, so any runtime
+that can spawn a child process — Node, Bun, or a TypeScript program compiled
+to a native binary — gets real pseudo-terminals without NAPI, node-gyp
+rebuilds, or Electron ABI pain.
+
+## Why
+
+node-pty is the incumbent, and it works, but it is a native addon. Every
+runtime upgrade, every Electron version, every cross-compile, and every
+unusual distribution shape (single-file executables, ahead-of-time compiled
+TypeScript) has to carry that addon's build machinery. Projects that compile
+TypeScript to a native binary can't load it at all.
+
+ptylib moves the syscall surface into a separate executable. The host-side
+adapter is plain TypeScript with no native dependencies. The sidecar itself
+is also written in TypeScript — compiled ahead-of-time with
+scriptc — with a ~110-line zig shim for
+the four syscalls TypeScript can't express (forkpty, TIOCSWINSZ, waitpid,
+process-group kill). The static binary is about 900 KB.
+
+## Measured
+
+Same machine, same workload (`cat` of a 4 MB file inside the pty, 200x50
+terminal):
+
+| backend | throughput | first-byte latency |
+|---|---|---|
+| ptylib sidecar | 26.2 MB/s | ~0 ms |
+| node-pty | 11.6 MB/s | ~3 ms |
+
+## Usage
+
+```ts
+import { SidecarPtyBackend } from "ptylib/sidecar";
+// or: import { NodePtyBackend } from "ptylib/node-pty";
+
+const backend = new SidecarPtyBackend({ binaryPath: "/path/to/ptylib-sidecar" });
+const proc = await backend.spawn({
+  shell: "/bin/bash",
+  args: [],
+  cwd: "/home/user/project",
+  cols: 80,
+  rows: 24,
+  env: { TERM: "xterm-256color", PATH: "/usr/bin:/bin" },
+});
+
+proc.onData((data) => process.stdout.write(data));
+proc.onExit(({ exitCode, signal }) => console.log("exit", exitCode, signal));
+proc.write("ls -la\n");
+proc.resize(120, 40);
+proc.kill("SIGTERM");
+```
+
+Both backends implement the same `PtyBackend` interface, so backend selection
+is a one-line decision at composition time. node-pty becomes one backend among
+equals rather than a hard dependency.
+
+## How it works
+
+```
+host process (any runtime)              ptylib-sidecar (native binary)
+┌─────────────────────────┐            ┌──────────────────────────┐
+│  SidecarPtyBackend      │  frames    │  TS server: protocol,    │
+│  - encodes spawn/write/ │ ────────►  │  session lifecycle,      │
+│    resize/kill          │  stdin     │  write queues, reaping   │
+│  - decodes data/exit    │            │                          │
+│                         │ ◄────────  │  zig shim: forkpty,      │
+│                         │  stdout    │  ioctl, waitpid, kill    │
+└─────────────────────────┘            └───────────┬──────────────┘
+                                                    │ master fd
+                                              ┌─────▼─────┐
+                                              │  shell    │
+                                              └───────────┘
+```
+
+Frames are length-prefixed: a u32le length, one type byte, then the payload.
+Control messages carry JSON; data frames carry raw bytes. The protocol is
+compiler-agnostic — anything that implements it can serve as the backend
+binary, and the host side never changes.
+
+The lifecycle is crash-safe by construction. The sidecar reads stdin; when
+the host dies, the pipe closes, the sidecar exits, the kernel closes the pty
+masters, and the shells get SIGHUP. There is no orphan reaping logic because
+there is nothing to reap.
+
+## Building the sidecar
+
+Requires zig and a scriptc toolchain.
+
+```sh
+zig build-lib sidecar/zig/ptyshim.zig -O ReleaseFast -static -lc -lutil \
+  -femit-bin=sidecar/zig/libptyshim-linux-x64-gnu.a
+scriptc build sidecar/src/main.ts --ffi sidecar/ffi.linux-x64-gnu.json \
+  -o ptylib-sidecar
+```
+
+zig cross-compiles the shim from one machine without extra toolchains; the
+macOS build drops `-lutil` (forkpty lives in libSystem there):
+
+```sh
+zig build-lib sidecar/zig/ptyshim.zig -O ReleaseFast -static -target aarch64-macos -lc ...
+```
+
+Windows needs a ConPTY-based shim instead of forkpty; the protocol and the
+TypeScript server don't change.
+
+## Status
+
+Verified on Linux: interactive shell round-trips, exact exit codes, resize
+propagation to the kernel (SIGWINCH semantics), process-group kill, and
+host-death cleanup. Used as the terminal backend in a T3 Code fork behind
+its `PtyAdapter` seam.
+
+## License
+
+MIT
