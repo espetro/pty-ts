@@ -11,6 +11,7 @@ extern fn ptyshim_close(master: c_int) c_int;
 extern fn ptyshim_reap_nohang(status: [*]u8, status_len: usize) c_int;
 extern fn ptyshim_exit_code(status: c_int) c_int;
 extern "kernel32" fn Sleep(ms: u32) void;
+extern fn ptyshim_win_last_error() c_int;
 
 fn fail(msg: []const u8) noreturn {
     std.debug.print("win-smoke FAIL: {s}\n", .{msg});
@@ -56,7 +57,7 @@ pub fn main() u8 {
         Sleep(50);
     }
     if (std.mem.indexOf(u8, buf[0..total], "win-smoke-ok") == null) {
-        std.debug.print("read {d} bytes total\n", .{total});
+        std.debug.print("read {d} bytes total, shim last error {x}\n", .{ total, @as(u32, @bitCast(ptyshim_win_last_error())) });
         const sample = if (total > 200) buf[0..200] else buf[0..total];
         for (sample) |ch| {
             if (ch >= 32 and ch < 127) std.debug.print("{c}", .{ch}) else std.debug.print("<{x:0>2}>", .{ch});

@@ -42,6 +42,7 @@ const PROCESS_INFORMATION = extern struct {
     dwThreadId: DWORD,
 };
 
+extern "kernel32" fn GetLastError() u32;
 extern "kernel32" fn CreatePseudoConsole(size: COORD, hInput: HANDLE, hOutput: HANDLE, dwFlags: DWORD, phPC: *HPCON) HRESULT;
 extern "kernel32" fn ResizePseudoConsole(hPC: HPCON, size: COORD) HRESULT;
 extern "kernel32" fn ClosePseudoConsole(hPC: HPCON) void;
@@ -304,6 +305,7 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
     );
     DeleteProcThreadAttributeList(&attr_storage);
     if (created == 0) {
+        last_error = GetLastError() | 0x40000000;
         ClosePseudoConsole(hpc);
         _ = CloseHandle(in_write);
         _ = CloseHandle(out_read);
@@ -349,6 +351,12 @@ fn sessionOf(key: c_int) ?*Session {
     return if (s.used) s else null;
 }
 
+var last_error: u32 = 0;
+
+export fn ptyshim_win_last_error() c_int {
+    return @intCast(last_error);
+}
+
 export fn ptyshim_resize(master: c_int, cols: c_int, rows: c_int) c_int {
     const s = sessionOf(master) orelse return -1;
     const size = COORD{ .X = @intCast(cols), .Y = @intCast(rows) };
@@ -362,11 +370,17 @@ export fn ptyshim_read(master: c_int, buf: [*]u8, buf_len: usize) c_int {
     var total: usize = 0;
     while (total < buf_len) {
         var avail: DWORD = 0;
-        if (PeekNamedPipe(s.pipe_out_read, null, 0, null, &avail, null) == 0) break;
+        if (PeekNamedPipe(s.pipe_out_read, null, 0, null, &avail, null) == 0) {
+            last_error = GetLastError();
+            break;
+        }
         if (avail == 0) break;
         const want: DWORD = @intCast(@min(buf_len - total, avail));
         var got: DWORD = 0;
-        if (ReadFile(s.pipe_out_read, buf + total, want, &got, null) == 0) break;
+        if (ReadFile(s.pipe_out_read, buf + total, want, &got, null) == 0) {
+            last_error = GetLastError();
+            break;
+        }
         if (got == 0) break;
         total += @intCast(got);
     }
