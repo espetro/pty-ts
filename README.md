@@ -131,3 +131,17 @@ its `PtyAdapter` seam.
 ## License
 
 MIT
+
+## Windows shim status (2026-12-14)
+
+Cross-compiles clean; CI runs a real smoke on windows-latest. Working:
+process creation, pseudoconsole attach, output flow, exit-code propagation —
+proven by the `cmd /c echo` control round-tripping end to end. Open defect:
+interactive shells (both cmd.exe and powershell.exe, so not shell-specific)
+exit with code 0 within ~50ms of attach, before any input is written, having
+emitted only the console init VT sequences. Eliminated as causes: input write
+timing/bytes, environment block contents, pipe inheritance, pipe-close
+ordering, HPCON marshalling (that one was real — fixed — but not sufficient).
+Suspect space now: the console input channel itself. Everything a shell does
+differently from a one-shot command is read console input; both shells behave
+as if input is at EOF from the start.
