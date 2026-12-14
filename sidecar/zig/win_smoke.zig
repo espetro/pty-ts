@@ -83,6 +83,7 @@ pub fn main() u8 {
 
     var tries: usize = 0;
     var wrote = false;
+    var exit_try: usize = 9999;
     while (tries < 100) : (tries += 1) {
         // first write only after the console emitted its init sequences —
         // input written during conhost startup can race the channel setup
@@ -92,6 +93,12 @@ pub fn main() u8 {
         }
         const got = ptyshim_read(master, buf[total..].ptr, buf.len - total);
         if (got > 0) total += @intCast(got);
+        const cst = ptyshim_child_status(master);
+        if (cst != 0 and exit_try == 9999) {
+            exit_try = tries;
+            std.debug.print("child exited at try {d} (total {d}, wrote {})
+", .{ tries, total, wrote });
+        }
         if (std.mem.indexOf(u8, buf[0..total], "win-smoke-ok") != null) break;
         Sleep(50);
     }
