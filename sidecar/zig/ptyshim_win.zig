@@ -262,7 +262,9 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
     _ = CloseHandle(in_read);
     _ = CloseHandle(out_write);
 
-    // STARTUPINFOEX with the pseudoconsole attribute
+    // STARTUPINFOEX with the pseudoconsole attribute. Note the attribute
+    // takes the HPCON value itself as lpValue, not a pointer to it —
+    // passing &hpc yields a child that crashes at init with 0xC0000142.
     var attr_size: usize = 0;
     _ = InitializeProcThreadAttributeList(null, 1, 0, &attr_size);
     var attr_storage: [256]u8 align(16) = undefined;
@@ -278,7 +280,7 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
         _ = CloseHandle(out_read);
         return -1;
     }
-    if (UpdateProcThreadAttribute(&attr_storage, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, @ptrCast(&hpc), @sizeOf(HPCON), null, null) == 0) {
+    if (UpdateProcThreadAttribute(&attr_storage, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hpc, @sizeOf(HPCON), null, null) == 0) {
         DeleteProcThreadAttributeList(&attr_storage);
         ClosePseudoConsole(hpc);
         _ = CloseHandle(in_write);
