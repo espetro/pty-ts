@@ -30,8 +30,14 @@ terminal):
 
 | backend | throughput | first-byte latency |
 |---|---|---|
-| ptylib sidecar | 26.2 MB/s | ~0 ms |
+| ptylib sidecar | 116 MB/s | ~0 ms |
 | node-pty | 11.6 MB/s | ~3 ms |
+
+The number depends on one detail worth knowing: pseudo-terminal reads chunk
+at the kernel's line-discipline size, about 4 KB, so per-read overhead
+dominates naive implementations. The shim drains everything the terminal has
+in one FFI call and the frames carry up to 64 KB each, which is most of the
+difference.
 
 ## Usage
 
@@ -106,8 +112,14 @@ macOS build drops `-lutil` (forkpty lives in libSystem there):
 zig build-lib sidecar/zig/ptyshim.zig -O ReleaseFast -static -target aarch64-macos -lc ...
 ```
 
-Windows needs a ConPTY-based shim instead of forkpty; the protocol and the
-TypeScript server don't change.
+Windows uses a ConPTY-based shim instead of forkpty
+(`sidecar/zig/ptyshim_win.zig`); the protocol and the TypeScript server don't
+change. On Windows the shim keys sessions by table index rather than fd,
+drives IO over the ConPTY pipe pair, and puts each spawned shell in a
+kill-on-close job object so terminating it takes the whole process tree.
+It cross-compiles with `zig build-lib -target x86_64-windows-gnu`. It has not
+yet run on a Windows machine — treat it as untested until that verification
+happens.
 
 ## Status
 

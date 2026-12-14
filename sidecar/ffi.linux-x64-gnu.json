@@ -63,6 +63,32 @@
         "i32"
       ],
       "returns": "i32"
+    },
+    {
+      "name": "ptyRead",
+      "symbol": "ptyshim_read",
+      "params": [
+        "i32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyWrite",
+      "symbol": "ptyshim_write",
+      "params": [
+        "i32",
+        "bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyClose",
+      "symbol": "ptyshim_close",
+      "params": [
+        "i32"
+      ],
+      "returns": "i32"
     }
   ],
   "libraries": [

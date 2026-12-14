@@ -93,6 +93,32 @@ extern "c" fn _exit(code: c_int) noreturn;
 extern "c" fn fcntl(fd: c_int, cmd: c_int, arg: c_int) c_int;
 extern "c" fn waitpid(pid: c_int, status: ?*c_int, flags: c_int) c_int;
 
+extern "c" fn read(fd: c_int, buf: [*]u8, n: usize) isize;
+extern "c" fn write(fd: c_int, buf: [*]const u8, n: usize) isize;
+extern "c" fn close(fd: c_int) c_int;
+
+export fn ptyshim_read(master: c_int, buf: [*]u8, buf_len: usize) c_int {
+    var total: usize = 0;
+    while (total < buf_len) {
+        const n = read(master, buf + total, buf_len - total);
+        if (n < 0) break; // EAGAIN: the fd is nonblocking, drained for now
+        if (n == 0) break;
+        total += @intCast(n);
+    }
+    if (total == 0) return 0;
+    return @intCast(total);
+}
+
+export fn ptyshim_write(master: c_int, buf: [*]const u8, buf_len: usize) c_int {
+    const n = write(master, buf, buf_len);
+    if (n < 0) return -1;
+    return @intCast(n);
+}
+
+export fn ptyshim_close(master: c_int) c_int {
+    return close(master);
+}
+
 export fn ptyshim_reap_nohang(status: [*]u8, status_len: usize) c_int {
     if (status_len < 4) return -1;
     var raw: c_int = 0;

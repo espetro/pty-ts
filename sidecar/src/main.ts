@@ -75,9 +75,7 @@ function spawnPty(spec: SpawnSpec): void {
 
 function destroySession(session: Session): void {
   if (sessions.delete(session.id)) {
-    try {
-      fs.closeSync(session.master);
-    } catch {}
+    ptyClose(session.master);
   }
 }
 
@@ -124,29 +122,21 @@ function handleControl(frame: { type: FrameType; payload: Uint8Array }): void {
 function flushWrites(session: Session): void {
   while (session.writeQueue.length > 0) {
     const chunk = session.writeQueue[0]!;
-    try {
-      const written = fs.writeSync(session.master, chunk);
-      if (written >= chunk.length) {
-        session.writeQueue.shift();
-      } else {
-        session.writeQueue[0] = chunk.slice(written);
-        return;
-      }
-    } catch {
-      return; // EAGAIN: retry next tick
+    const written = ptyWrite(session.master, chunk);
+    if (written < 0) return; // EAGAIN or broken pipe: retry next tick
+    if (written >= chunk.length) {
+      session.writeQueue.shift();
+    } else {
+      session.writeQueue[0] = chunk.slice(written);
+      return;
     }
   }
 }
 
 function pumpReads(session: Session): void {
   for (;;) {
-    let n = 0;
-    try {
-      n = fs.readSync(session.master, readBuf, 0, READ_CAP, null);
-    } catch {
-      return; // EAGAIN
-    }
-    if (n <= 0) return;
+    const n = ptyRead(session.master, readBuf);
+    if (n <= 0) return; // EAGAIN, empty, or broken
     const payload = new Uint8Array(4 + n);
     new DataView(payload.buffer).setUint32(0, session.id, true);
     payload.set(readBuf.slice(0, n), 4);
