@@ -1,0 +1,12 @@
+{
+  "name": "ptylib",
+  "version": "0.0.1",
+  "description": "Pseudo-terminal management with pluggable backends: node-pty, or a native-compile-friendly sidecar",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node-pty": "./src/backend-node-pty.ts",
+    "./sidecar": "./src/backend-sidecar.ts"
+  }
+}
