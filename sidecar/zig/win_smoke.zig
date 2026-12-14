@@ -78,6 +78,43 @@ pub fn main() u8 {
         std.debug.print("control: spawn failed, last error {x}\n", .{@as(u32, @bitCast(ptyshim_win_last_error()))});
     }
 
+    // Control 2: interactive powershell. cmd.exe exits within 50ms under the
+    // shim for reasons input-independent; powershell isolates whether that is
+    // cmd-specific or a console-input-channel defect.
+    var blob3: [4096]u8 = undefined;
+    var n3: usize = 0;
+    append(&blob3, &n3, "C:\\Windows\\Temp");
+    append(&blob3, &n3, "powershell.exe");
+    append(&blob3, &n3, "-NoLogo");
+    append(&blob3, &n3, "-NoProfile");
+    blob3[n3] = 0;
+    n3 += 1;
+    blob3[n3] = 0;
+    n3 += 1;
+    var pidbuf3: [16]u8 = undefined;
+    const master3 = ptyshim_spawn(80, 24, &blob3, n3, &pidbuf3, pidbuf3.len);
+    if (master3 >= 0) {
+        var pbuf: [16384]u8 = undefined;
+        var ptotal: usize = 0;
+        var pt: usize = 0;
+        var pwrote = false;
+        while (pt < 100) : (pt += 1) {
+            if (ptotal > 0 and !pwrote) {
+                _ = ptyshim_write(master3, "echo ps-probe-ok\r", 17);
+                pwrote = true;
+            }
+            const got = ptyshim_read(master3, pbuf[ptotal..].ptr, pbuf.len - ptotal);
+            if (got > 0) ptotal += @intCast(got);
+            if (std.mem.indexOf(u8, pbuf[0..ptotal], "ps-probe-ok") != null) break;
+            Sleep(50);
+        }
+        const pfound = std.mem.indexOf(u8, pbuf[0..ptotal], "ps-probe-ok") != null;
+        std.debug.print("control2 powershell: read {d} bytes, echo {}, status {d}\n", .{ ptotal, pfound, ptyshim_child_status(master3) });
+        _ = ptyshim_close(master3);
+    } else {
+        std.debug.print("control2: spawn failed\n", .{});
+    }
+
     var buf: [65536]u8 = undefined;
     var total: usize = 0;
 
