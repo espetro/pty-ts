@@ -357,6 +357,19 @@ export fn ptyshim_win_last_error() c_int {
     return @intCast(last_error);
 }
 
+export fn ptyshim_child_status(master: c_int) c_int {
+    const s = sessionOf(master) orelse return -2;
+    const w = WaitForSingleObject(s.process, 0);
+    if (w == WAIT_OBJECT_0) {
+        var code: DWORD = 0;
+        if (GetExitCodeProcess(s.process, &code) == 0) return -3;
+        // exited: encode exit code + 1000 so 42 becomes 1042
+        return @intCast(@as(c_int, @intCast(code)) + 1000);
+    }
+    if (w == 0x102) return 0; // WAIT_TIMEOUT: still running
+    return -4;
+}
+
 export fn ptyshim_resize(master: c_int, cols: c_int, rows: c_int) c_int {
     const s = sessionOf(master) orelse return -1;
     const size = COORD{ .X = @intCast(cols), .Y = @intCast(rows) };

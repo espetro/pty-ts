@@ -12,6 +12,7 @@ extern fn ptyshim_reap_nohang(status: [*]u8, status_len: usize) c_int;
 extern fn ptyshim_exit_code(status: c_int) c_int;
 extern "kernel32" fn Sleep(ms: u32) void;
 extern fn ptyshim_win_last_error() c_int;
+extern fn ptyshim_child_status(master: c_int) c_int;
 
 fn fail(msg: []const u8) noreturn {
     std.debug.print("win-smoke FAIL: {s}\n", .{msg});
@@ -41,6 +42,44 @@ pub fn main() u8 {
     const master = ptyshim_spawn(80, 24, &blob, n, &pidbuf, pidbuf.len);
     if (master < 0) fail("spawn returned negative");
 
+
+    // Control: non-interactive one-shot. If this produces output while the
+    // interactive spawn does not, the failure is specific to interactive
+    // console attachment, not process creation or pipe wiring.
+    var blob2: [4096]u8 = undefined;
+    var n2: usize = 0;
+    append(&blob2, &n2, "C:\\Windows\\Temp");
+    append(&blob2, &n2, "cmd.exe");
+    append(&blob2, &n2, "/c");
+    append(&blob2, &n2, "echo control-probe");
+    blob2[n2] = 0;
+    n2 += 1;
+    append(&blob2, &n2, "SystemRoot=C:\\Windows");
+    blob2[n2] = 0;
+    n2 += 1;
+    var pidbuf2: [16]u8 = undefined;
+    const master2 = ptyshim_spawn(80, 24, &blob2, n2, &pidbuf2, pidbuf2.len);
+    if (master2 >= 0) {
+        var cbuf: [8192]u8 = undefined;
+        var ctotal: usize = 0;
+        var ct: usize = 0;
+        while (ct < 60) : (ct += 1) {
+            const got = ptyshim_read(master2, cbuf[ctotal..].ptr, cbuf.len - ctotal);
+            if (got > 0) ctotal += @intCast(got);
+            if (std.mem.indexOf(u8, cbuf[0..ctotal], "control-probe") != null) break;
+            Sleep(50);
+        }
+        std.debug.print("control: read {d} bytes, status {d}\n", .{ ctotal, ptyshim_child_status(master2) });
+        const csample = if (ctotal > 120) cbuf[0..120] else cbuf[0..ctotal];
+        for (csample) |ch| {
+            if (ch >= 32 and ch < 127) std.debug.print("{c}", .{ch}) else std.debug.print("<{x:0>2}>", .{ch});
+        }
+        std.debug.print("\n", .{});
+        _ = ptyshim_close(master2);
+    } else {
+        std.debug.print("control: spawn failed, last error {x}\n", .{@as(u32, @bitCast(ptyshim_win_last_error()))});
+    }
+
     var buf: [65536]u8 = undefined;
     var total: usize = 0;
 
@@ -57,7 +96,7 @@ pub fn main() u8 {
         Sleep(50);
     }
     if (std.mem.indexOf(u8, buf[0..total], "win-smoke-ok") == null) {
-        std.debug.print("read {d} bytes total, shim last error {x}\n", .{ total, @as(u32, @bitCast(ptyshim_win_last_error())) });
+        std.debug.print("read {d} bytes total, shim last error {x}, child status {d}\n", .{ total, @as(u32, @bitCast(ptyshim_win_last_error())), ptyshim_child_status(master) });
         const sample = if (total > 200) buf[0..200] else buf[0..total];
         for (sample) |ch| {
             if (ch >= 32 and ch < 127) std.debug.print("{c}", .{ch}) else std.debug.print("<{x:0>2}>", .{ch});
