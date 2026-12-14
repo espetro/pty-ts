@@ -142,6 +142,14 @@ exit with code 0 within ~50ms of attach, before any input is written, having
 emitted only the console init VT sequences. Eliminated as causes: input write
 timing/bytes, environment block contents, pipe inheritance, pipe-close
 ordering, HPCON marshalling (that one was real — fixed — but not sufficient).
-Suspect space now: the console input channel itself. Everything a shell does
-differently from a one-shot command is read console input; both shells behave
-as if input is at EOF from the start.
+Resolution (same day): the C reference implementation in `sidecar/zig/conpty_ref.c`
+— a straight transcription of the MSDN pseudoconsole sample — fails byte-for-byte
+identically on the windows-latest runner (85 init bytes, echo missing, child exit
+0), and the spawned shell's prompt text leaks into the runner's own stdout in both
+implementations. The shim is exonerated: the pseudoconsole attach silently does
+not happen in the GitHub Actions runner environment at all, for any client.
+Interactive validation therefore cannot run on GitHub-hosted runners; what CI
+proves is build correctness, process creation, output flow, and exit-code
+propagation via the one-shot probe, plus byte-identical behavior with the
+platform reference. Interactive behavior needs validating on a real Windows
+desktop/session — the posix lane has no such caveat.
