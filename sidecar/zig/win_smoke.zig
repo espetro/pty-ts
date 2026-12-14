@@ -34,8 +34,7 @@ pub fn main() u8 {
     append(&blob, &n, "cmd.exe");
     blob[n] = 0; // argv terminator
     n += 1;
-    append(&blob, &n, "SystemRoot=C:\\Windows");
-    blob[n] = 0; // env terminator
+    blob[n] = 0; // zero env entries: inherit parent environment
     n += 1;
 
     var pidbuf: [16]u8 = undefined;

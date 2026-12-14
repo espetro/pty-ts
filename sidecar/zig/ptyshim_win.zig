@@ -258,9 +258,6 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
         _ = CloseHandle(out_write);
         return -1;
     }
-    // conpty owns its ends now; the host keeps in_write and out_read
-    _ = CloseHandle(in_read);
-    _ = CloseHandle(out_write);
 
     // STARTUPINFOEX with the pseudoconsole attribute. Note the attribute
     // takes the HPCON value itself as lpValue, not a pointer to it —
@@ -311,10 +308,16 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
     if (created == 0) {
         last_error = GetLastError() | 0x40000000;
         ClosePseudoConsole(hpc);
+        _ = CloseHandle(in_read);
+        _ = CloseHandle(out_write);
         _ = CloseHandle(in_write);
         _ = CloseHandle(out_read);
         return -1;
     }
+    // conpty duplicated its ends during creation; the host copies close once
+    // the child holds the console, keeping in_write and out_read for IO.
+    _ = CloseHandle(in_read);
+    _ = CloseHandle(out_write);
 
     var job: ?HANDLE = makeKillOnCloseJob();
     if (job) |j| {
