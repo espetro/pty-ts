@@ -308,12 +308,16 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
 
     const use_env: ?*const anyopaque = if (envc == 0) null else @ptrCast(&envblock16);
     const env_flag: DWORD = if (envc == 0) 0 else CREATE_UNICODE_ENVIRONMENT;
+    // bInheritHandles must be FALSE: with TRUE the child inherits the host
+    // process's std handles and the pseudoconsole attach silently does not
+    // own the child's stdio — the child writes its banner to the host's
+    // stdout and interactive shells read the host stdin EOF and exit.
     const created = CreateProcessW(
         null,
         @ptrCast(&cmdline16),
         null,
         null,
-        1,
+        0,
         EXTENDED_STARTUPINFO_PRESENT | env_flag,
         use_env,
         @ptrCast(&cwd16),
