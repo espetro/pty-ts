@@ -291,14 +291,16 @@ export fn ptyshim_spawn(cols: c_int, rows: c_int, blob: [*]const u8, blob_len: u
     si.lpAttributeList = &attr_storage;
     var pi: PROCESS_INFORMATION = undefined;
 
+    const use_env: ?*const anyopaque = if (envc == 0) null else @ptrCast(&envblock16);
+    const env_flag: DWORD = if (envc == 0) 0 else CREATE_UNICODE_ENVIRONMENT;
     const created = CreateProcessW(
         null,
         @ptrCast(&cmdline16),
         null,
         null,
         0,
-        EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
-        @ptrCast(&envblock16),
+        EXTENDED_STARTUPINFO_PRESENT | env_flag,
+        use_env,
         @ptrCast(&cwd16),
         &si,
         &pi,

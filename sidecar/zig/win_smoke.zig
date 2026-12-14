@@ -54,8 +54,7 @@ pub fn main() u8 {
     append(&blob2, &n2, "echo control-probe");
     blob2[n2] = 0;
     n2 += 1;
-    append(&blob2, &n2, "SystemRoot=C:\\Windows");
-    blob2[n2] = 0;
+    blob2[n2] = 0; // zero env entries: shim passes NULL -> parent env inherited
     n2 += 1;
     var pidbuf2: [16]u8 = undefined;
     const master2 = ptyshim_spawn(80, 24, &blob2, n2, &pidbuf2, pidbuf2.len);
