@@ -94,6 +94,68 @@ the host dies, the pipe closes, the sidecar exits, the kernel closes the pty
 masters, and the shells get SIGHUP. There is no orphan reaping logic because
 there is nothing to reap.
 
+## Soft PTY backend (browser and other non-native runtimes)
+
+For runtimes that cannot spawn the sidecar — a browser tab running processes
+in WASM, an in-process worker host — `ptylib/soft` provides a userspace
+pseudo-terminal: a byte-level line discipline (canonical mode, echo, erase
+keys, signals, termios, winsize) implemented in pure TypeScript with no
+`node:` or DOM imports. It is the same object model a kernel pty has: a
+`master` (the terminal side, e.g. xterm.js) and a `slave` (the process side).
+
+```ts
+import { createPty } from "ptylib/soft";
+
+const pty = createPty({ cols: 80, rows: 24 });
+pty.master.write("ls -la\r");        // keystrokes -> line discipline
+pty.slave.onData((line) => ...);     // "ls -la\n" -> process stdin
+pty.slave.write("total 0\n");        // process stdout -> master.onData (with ONLCR)
+pty.setForeground(job);              // tcsetpgrp: who gets ^C/^\/^Z/SIGWINCH
+```
+
+`ptylib/backend-soft` implements the same `PtyBackend` contract as the other
+backends. A runtime supplies one seam — `SoftRuntime.spawnOnPty(input, pty)`
+returning `{ output, exit, kill }` — and ptylib owns the pty pair, signal
+escalation (cooperative signal, then hard kill after a grace period), and the
+`PtyProcess` surface:
+
+```ts
+import { createSoftBackend } from "ptylib/backend-soft";
+
+const backend = createSoftBackend({
+  spawnOnPty: async (input, pty) => ({
+    output: jobStdoutStream,   // ReadableStream<string>, pre-OPOST bytes
+    exit: jobExitPromise,      // Promise<number>
+    kill: () => job.kill(),
+  }),
+});
+const proc = await backend.spawn({ shell, args, cwd, cols, rows, env });
+```
+
+`ptylib/soft/streams` adapts a `SoftPty` to web `ReadableStream`/
+`WritableStream` pairs (master and slave directions); `ptylib/soft/node-streams`
+does the same for `node:stream`. `ptylib/soft/node-tty-shim` ships the
+polling `node:tty` fallback used by the browser-pty proof until a runtime
+exposes a real ttyWrap-style hook.
+
+Notable semantics, matching a kernel tty and libuv:
+
+- `slave.setRawMode(true)` is libuv raw mode (`uvRaw`): it clears
+  ISIG/ICANON/ECHO but keeps OPOST/ONLCR, so `\n` does not stair-step. Full
+  `cfmakeraw` is still available as `makeRaw`.
+- `createPty({ passthrough: true })` reproduces pre-ldisc byte-passthrough
+  behavior for runtimes migrating an existing guest-side line editor.
+- `createPty({ resizeSignals: false })` suppresses SIGWINCH delivery for
+  runtimes that fan out resize signals themselves.
+- `setForeground` accepts a single job or a set (pipeline stages);
+  `slave.takeAvailable()`/`onReadable()`/`isEof()` support pull-mode readers
+  that must hold a `read(0)` across an incomplete line.
+- `Termios` is a plain JSON-serializable object, safe to ship in a spawn spec
+  or `postMessage`.
+
+Conformance: `node --test test/` (32 cases, ported from the soft-pty proof
+plus libuv raw-mode, pull-API and resize-reporting coverage).
+
 ## Building the sidecar
 
 Requires zig 0.17.1 (minimum 0.16.0, which zigpty needs; 0.14 does not build) and a scriptc toolchain.

@@ -7,6 +7,12 @@
   "exports": {
     ".": "./src/index.ts",
     "./node-pty": "./src/backend-node-pty.ts",
-    "./sidecar": "./src/backend-sidecar.ts"
+    "./sidecar": "./src/backend-sidecar.ts",
+    "./backend-soft": "./src/backend-soft.ts",
+    "./soft": "./soft/pty.ts",
+    "./soft/ldisc": "./soft/ldisc.ts",
+    "./soft/streams": "./soft/streams.ts",
+    "./soft/node-streams": "./soft/node-streams.ts",
+    "./soft/node-tty-shim": "./soft/node-tty-shim.cjs"
   }
 }
