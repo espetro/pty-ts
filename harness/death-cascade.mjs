@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 
 // launch a "host" that spawns the sidecar and one long-running shell, then reports pids
 const host = spawn("node", ["--experimental-strip-types", "-e", `
-const { SidecarPtyBackend } = await import("/home/ubuntu/repos/ptylib/src/backend-sidecar.ts");
+const { SidecarPtyBackend } = await import(new URL("../src/backend-sidecar.ts", import.meta.url).href);
 const backend = new SidecarPtyBackend({ binaryPath: process.env["PTYLIB_SIDECAR"] ?? "/tmp/ptylib-sidecar" });
 const proc = await backend.spawn({
   shell: "/bin/bash", args: ["-c", "sleep 300"], cwd: "/tmp", cols: 80, rows: 24,

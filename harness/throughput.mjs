@@ -1,5 +1,5 @@
 // end-to-end through the actual library API + throughput measurement
-import { SidecarPtyBackend } from "/home/ubuntu/repos/ptylib/src/backend-sidecar.ts";
+import { SidecarPtyBackend } from "../src/backend-sidecar.ts";
 
 const backend = new SidecarPtyBackend({ binaryPath: process.env["PTYLIB_SIDECAR"] ?? "/tmp/ptylib-sidecar" });
 

@@ -1,4 +1,4 @@
-import { SidecarPtyBackend } from "/home/ubuntu/repos/ptylib/src/backend-sidecar.ts";
+import { SidecarPtyBackend } from "../src/backend-sidecar.ts";
 const backend = new SidecarPtyBackend({ binaryPath: process.env["PTYLIB_SIDECAR"] ?? "/tmp/ptylib-sidecar" });
 const proc = await backend.spawn({
   shell: "/bin/bash", args: [], cwd: "/tmp", cols: 80, rows: 24,

@@ -40,7 +40,7 @@ child.stdout.on("data", (chunk) => {
     } else if (type === 67) {
       const text = payload.slice(4).toString();
       console.log("DATA:", JSON.stringify(text.slice(0, 90)));
-      if (text.includes("pty-42-/tmp")) {
+      if (/pty-42-(\/private)?\/tmp/.test(text)) {
         console.log("SMOKE-PASS in", Date.now() - start, "ms");
         child.kill();
         process.exit(0);
