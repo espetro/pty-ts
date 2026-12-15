@@ -111,7 +111,7 @@ const Session = struct {
     pid: u32 = 0,
 };
 
-var sessions: [MAX_SESSIONS]Session = [_]Session{.{}} ** MAX_SESSIONS;
+var sessions: [MAX_SESSIONS]Session = @splat(.{}); // was `[_]Session{.{}} ** N`: zig 0.17 rejects that spacing
 
 var blobcopy: [BLOB_CAP]u8 = undefined;
 var argvptrs: [MAX_ARGS]?[]const u8 = undefined;
