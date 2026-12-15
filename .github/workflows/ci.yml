@@ -1,0 +1,79 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  cross-compile:
+    # The shim builds for every target from one linux box: the distribution
+    # property the zig choice was made for. A build break on any target
+    # fails here before a release does.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install zig
+        run: |
+          curl -sL https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz | tar xJ -C /tmp
+          echo "/tmp/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+      - name: build posix shim (linux x64)
+        run: zig build-lib -target x86_64-linux-gnu -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-linux.a
+      - name: build posix shim (linux arm64)
+        run: zig build-lib -target aarch64-linux-gnu -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-linux-arm64.a
+      - name: build posix shim (macos x64 + arm64 + linux musl)
+        run: |
+          zig build-lib -target x86_64-macos-none -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-darwin-x64.a
+          zig build-lib -target aarch64-macos-none -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-darwin-arm64.a
+          zig build-lib -target x86_64-linux-musl -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-linux-musl.a
+          zig build-lib -target aarch64-linux-musl -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-linux-musl-arm64.a
+      - name: build windows shim (cross)
+        run: zig build-lib sidecar/zig/ptyshim_win.zig -target x86_64-windows-gnu -O ReleaseSafe -femit-bin=/tmp/ptyshim_win.lib
+
+  windows-smoke:
+    # ConPTY only exists on Windows: the shim cross-compiles anywhere but its
+    # runtime correctness is verified here, on a real runner — spawn an
+    # interactive cmd.exe through the shim, round-trip a command's output,
+    # and reap the exact exit code.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install zig
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip -OutFile zig.zip
+          Expand-Archive zig.zip -DestinationPath C:\zigdir
+          echo "C:\zigdir\zig-x86_64-windows-0.17.1" >> "$env:GITHUB_PATH"
+      - name: build shim + smoke driver
+        shell: bash
+        run: |
+          cd sidecar/zig
+          zig build-lib ptyshim_win.zig -target x86_64-windows-gnu -O ReleaseSafe -femit-bin="$TEMP/ptyshim_win.lib"
+          zig build-exe win_smoke.zig "$TEMP/ptyshim_win.lib" -target x86_64-windows-gnu -O ReleaseSafe -femit-bin="$TEMP/win_smoke.exe" -lc
+          zig cc conpty_ref.c -target x86_64-windows-gnu -O2 -o "$TEMP/conpty_ref.exe" -lc 2>/dev/null || echo "ref build skipped"
+      - name: run conpty reference (MSDN sample in C)
+        shell: bash
+        run: $TEMP/conpty_ref.exe || echo reference-exit-$?
+        continue-on-error: true
+      - name: run conpty smoke
+        shell: bash
+        run: $TEMP/win_smoke.exe
+
+  posix-smoke:
+    # Same shim-level verification for the POSIX backend: forkpty a shell,
+    # round-trip a command, reap the exact exit code. The full TS-sidecar
+    # harness (node-driven, needs the scriptc toolchain) stays local for now.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install zig
+        run: |
+          curl -sL https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz | tar xJ -C /tmp
+          echo "/tmp/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+      - name: build shim + smoke driver
+        run: |
+          cd sidecar/zig
+          zig build-lib ptyshim.zig -target x86_64-linux-gnu -O ReleaseSafe -lc --dep zigpty -Mroot=ptyshim.zig -Mzigpty=zigpty/lib.zig -femit-bin=/tmp/ptyshim-posix.a
+          zig build-exe posix_smoke.zig /tmp/ptyshim-posix.a -target x86_64-linux-gnu -O ReleaseSafe -femit-bin=/tmp/posix_smoke -lc
+      - name: run posix smoke
+        run: /tmp/posix_smoke
