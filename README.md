@@ -19,7 +19,7 @@ TypeScript to a native binary can't load it at all.
 ptylib moves the syscall surface into a separate executable. The host-side
 adapter is plain TypeScript with no native dependencies. The sidecar itself
 is also written in TypeScript — compiled ahead-of-time with
-scriptc — with a ~110-line zig shim for
+scriptc — with a thin zig shim over zigpty for
 the four syscalls TypeScript can't express (forkpty, TIOCSWINSZ, waitpid,
 process-group kill). The static binary is about 900 KB.
 
@@ -96,24 +96,45 @@ there is nothing to reap.
 
 ## Building the sidecar
 
-Requires zig and a scriptc toolchain.
+Requires zig 0.17.1 (minimum 0.16.0, which zigpty needs; 0.14 does not build) and a scriptc toolchain.
+
+The POSIX shim (`sidecar/zig/ptyshim.zig`) is a thin C-ABI layer over
+[zigpty](https://github.com/pithings/zigpty) (pi0, MIT), vendored unmodified at
+`sidecar/zig/zigpty/` and pinned to commit `60a6002` (see `sidecar/zig/zigpty/VENDORED.md`).
+zigpty provides forkpty, chdir, exec with env, winsize, termios defaults,
+fd hygiene and resize on both Linux and macOS. The shim keeps only blob
+parsing, O_NONBLOCK on the master, drain-read, write, close, kill, group kill,
+any-child reap and exit-status decoding. The zig side is built as two modules,
+`root` (the shim) and `zigpty`:
 
 ```sh
-zig build-lib sidecar/zig/ptyshim.zig -O ReleaseFast -static -lc -lutil \
-  -femit-bin=sidecar/zig/libptyshim-linux-x64-gnu.a
-scriptc build sidecar/src/main.ts --ffi sidecar/ffi.linux-x64-gnu.json \
-  -o ptylib-sidecar
+cd sidecar/zig
+zig build-lib -O ReleaseFast -static -lc -target <zig-target> \
+  --dep zigpty -Mroot=ptyshim.zig -Mzigpty=zigpty/lib.zig \
+  -femit-bin=libptyshim-<target>.a
+cd ..
+scriptc build src/main.ts --ffi ffi.<target>.json -o ptylib-sidecar
 ```
 
-zig cross-compiles the shim from one machine without extra toolchains; the
-macOS build drops `-lutil` (forkpty lives in libSystem there):
+Each target has its own FFI file, which names the archive it links:
 
-```sh
-zig build-lib sidecar/zig/ptyshim.zig -O ReleaseFast -static -target aarch64-macos -lc ...
-```
+| ptylib target | zig target | ffi json |
+|---|---|---|
+| darwin-arm64 | aarch64-macos | `ffi.darwin-arm64.json` |
+| darwin-x64 | x86_64-macos | `ffi.darwin-x64.json` |
+| linux-x64-gnu | x86_64-linux-gnu | `ffi.linux-x64-gnu.json` (links `util`) |
+| linux-arm64-gnu | aarch64-linux-gnu | `ffi.linux-arm64-gnu.json` (links `util`) |
+| linux-x64-musl | x86_64-linux-musl | `ffi.linux-x64-musl.json` |
+| linux-arm64-musl | aarch64-linux-musl | `ffi.linux-arm64-musl.json` |
+| windows-x64-gnu | x86_64-windows-gnu | `ffi.windows-x64-gnu.json` (separate shim, below) |
 
-Windows uses a ConPTY-based shim instead of forkpty
-(`sidecar/zig/ptyshim_win.zig`); the protocol and the TypeScript server don't
+glibc needs `-lutil` at scriptc link time for forkpty (the ffi json does it);
+musl and macOS have forkpty in libc. zig cross-compiles every target from one
+machine; the archives are not run-tested off the build host (see Status).
+
+Windows is not on zigpty yet: it keeps its own ConPTY-based shim instead of forkpty
+(`sidecar/zig/ptyshim_win.zig`), because zigpty's Windows backend has a blocking read and no
+kill-on-close job object; the protocol and the TypeScript server don't
 change. On Windows the shim keys sessions by table index rather than fd,
 drives IO over the ConPTY pipe pair, and puts each spawned shell in a
 kill-on-close job object so terminating it takes the whole process tree.
