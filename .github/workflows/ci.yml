@@ -15,16 +15,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: install zig
         run: |
-          curl -sL https://ziglang.org/download/0.16.0/zig-x86_64-linux-0.16.0.tar.xz | tar xJ -C /tmp
-          echo "/tmp/zig-x86_64-linux-0.16.0" >> "$GITHUB_PATH"
+          curl -sL https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz | tar xJ -C /tmp
+          echo "/tmp/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
       - name: build posix shim (linux x64)
-        run: zig build-lib sidecar/zig/ptyshim.zig -target x86_64-linux-gnu -O ReleaseSafe -lc -femit-bin=/tmp/ptyshim-linux.a
+        run: zig build-lib -target x86_64-linux-gnu -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-linux.a
       - name: build posix shim (linux arm64)
-        run: zig build-lib sidecar/zig/ptyshim.zig -target aarch64-linux-gnu -O ReleaseSafe -lc -femit-bin=/tmp/ptyshim-linux-arm64.a
-      - name: build posix shim (macos x64 + arm64)
+        run: zig build-lib -target aarch64-linux-gnu -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-linux-arm64.a
+      - name: build posix shim (macos x64 + arm64 + linux musl)
         run: |
-          zig build-lib sidecar/zig/ptyshim.zig -target x86_64-macos-none -O ReleaseSafe -lc -femit-bin=/tmp/ptyshim-darwin-x64.a
-          zig build-lib sidecar/zig/ptyshim.zig -target aarch64-macos-none -O ReleaseSafe -lc -femit-bin=/tmp/ptyshim-darwin-arm64.a
+          zig build-lib -target x86_64-macos-none -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-darwin-x64.a
+          zig build-lib -target aarch64-macos-none -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-darwin-arm64.a
+          zig build-lib -target x86_64-linux-musl -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-linux-musl.a
+          zig build-lib -target aarch64-linux-musl -O ReleaseSafe -lc --dep zigpty -Mroot=sidecar/zig/ptyshim.zig -Mzigpty=sidecar/zig/zigpty/lib.zig -femit-bin=/tmp/ptyshim-linux-musl-arm64.a
       - name: build windows shim (cross)
         run: zig build-lib sidecar/zig/ptyshim_win.zig -target x86_64-windows-gnu -O ReleaseSafe -femit-bin=/tmp/ptyshim_win.lib
 
@@ -39,9 +41,9 @@ jobs:
       - name: install zig
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri https://ziglang.org/download/0.16.0/zig-x86_64-windows-0.16.0.zip -OutFile zig.zip
+          Invoke-WebRequest -Uri https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip -OutFile zig.zip
           Expand-Archive zig.zip -DestinationPath C:\zigdir
-          echo "C:\zigdir\zig-x86_64-windows-0.16.0" >> "$env:GITHUB_PATH"
+          echo "C:\zigdir\zig-x86_64-windows-0.17.1" >> "$env:GITHUB_PATH"
       - name: build shim + smoke driver
         shell: bash
         run: |
@@ -66,12 +68,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: install zig
         run: |
-          curl -sL https://ziglang.org/download/0.16.0/zig-x86_64-linux-0.16.0.tar.xz | tar xJ -C /tmp
-          echo "/tmp/zig-x86_64-linux-0.16.0" >> "$GITHUB_PATH"
+          curl -sL https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz | tar xJ -C /tmp
+          echo "/tmp/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
       - name: build shim + smoke driver
         run: |
           cd sidecar/zig
-          zig build-lib ptyshim.zig -target x86_64-linux-gnu -O ReleaseSafe -lc -femit-bin=/tmp/ptyshim-posix.a
+          zig build-lib ptyshim.zig -target x86_64-linux-gnu -O ReleaseSafe -lc --dep zigpty -Mroot=ptyshim.zig -Mzigpty=zigpty/lib.zig -femit-bin=/tmp/ptyshim-posix.a
           zig build-exe posix_smoke.zig /tmp/ptyshim-posix.a -target x86_64-linux-gnu -O ReleaseSafe -femit-bin=/tmp/posix_smoke -lc
       - name: run posix smoke
         run: /tmp/posix_smoke
