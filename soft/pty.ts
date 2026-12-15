@@ -15,7 +15,7 @@ export { LineDiscipline } from "./ldisc.ts";
 export type { Signal, Termios };
 export { makeRaw, defaultTermios };
 
-/** Opaque to ptylib: bolo passes its spawn `tag`, vivari a process-table id. */
+/** Opaque to ptylib: each consumer passes its own job identifier. */
 export type JobId = unknown;
 
 export interface Winsize {
@@ -32,7 +32,7 @@ export interface PtyMaster {
   /** The terminal renders these (term.write). Returns an unsubscribe. */
   onData(cb: (data: Uint8Array) => void): () => void;
   /** Returns true when the size actually changed (runtimes that deliver
-   *  SIGWINCH themselves, e.g. vivari, use this to gate their fan-out). */
+   *  SIGWINCH themselves use this to gate their fan-out). */
   resize(cols: number, rows: number, pixel?: { xpixel?: number; ypixel?: number }): boolean;
   close(): void;
 }
@@ -92,7 +92,7 @@ export interface CreatePtyOptions {
    *  existing guest-side line editor onto the kernel ldisc. */
   passthrough?: boolean;
   /** When false, resize still updates winsize and fires slave.onResize, but
-   *  no SIGWINCH goes through onSignal — for runtimes (vivari) that deliver
+   *  no SIGWINCH goes through onSignal — for runtimes that deliver
    *  SIGWINCH themselves as part of their own resize fan-out. Default true. */
   resizeSignals?: boolean;
 }

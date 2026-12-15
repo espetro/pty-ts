@@ -134,9 +134,7 @@ const proc = await backend.spawn({ shell, args, cwd, cols, rows, env });
 
 `ptylib/soft/streams` adapts a `SoftPty` to web `ReadableStream`/
 `WritableStream` pairs (master and slave directions); `ptylib/soft/node-streams`
-does the same for `node:stream`. `ptylib/soft/node-tty-shim` ships the
-polling `node:tty` fallback used by the browser-pty proof until a runtime
-exposes a real ttyWrap-style hook.
+does the same for `node:stream`.
 
 Notable semantics, matching a kernel tty and libuv:
 

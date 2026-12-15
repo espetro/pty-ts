@@ -217,7 +217,7 @@ test("setRawMode(false) restores cooked defaults but keeps cc", () => {
   assert.deepEqual(t.cc, cc); // control chars survive the round trip
 });
 
-// ---- vivari-facing additions ------------------------------------------------
+// ---- consumer-facing additions ------------------------------------------------
 
 test("pull mode: takeAvailable/onReadable/isEof deliver canonical lines without onData", () => {
   const pty = createPty();

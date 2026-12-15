@@ -12,7 +12,6 @@
     "./soft": "./soft/pty.ts",
     "./soft/ldisc": "./soft/ldisc.ts",
     "./soft/streams": "./soft/streams.ts",
-    "./soft/node-streams": "./soft/node-streams.ts",
-    "./soft/node-tty-shim": "./soft/node-tty-shim.cjs"
+    "./soft/node-streams": "./soft/node-streams.ts"
   }
 }
