@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
 
 jobs:
@@ -73,7 +73,7 @@ jobs:
       - name: build shim + smoke driver
         run: |
           cd sidecar/zig
-          zig build-lib ptyshim.zig -target x86_64-linux-gnu -O ReleaseSafe -lc --dep zigpty -Mroot=ptyshim.zig -Mzigpty=zigpty/lib.zig -femit-bin=/tmp/ptyshim-posix.a
+          zig build-lib -target x86_64-linux-gnu -O ReleaseSafe -lc --dep zigpty -Mroot=ptyshim.zig -Mzigpty=zigpty/lib.zig -femit-bin=/tmp/ptyshim-posix.a
           zig build-exe posix_smoke.zig /tmp/ptyshim-posix.a -target x86_64-linux-gnu -O ReleaseSafe -femit-bin=/tmp/posix_smoke -lc
       - name: run posix smoke
         run: /tmp/posix_smoke
