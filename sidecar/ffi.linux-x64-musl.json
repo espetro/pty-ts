@@ -1,0 +1,98 @@
+{
+  "ffi_format": 6,
+  "functions": [
+    {
+      "name": "ptySpawn",
+      "symbol": "ptyshim_spawn",
+      "params": [
+        "i32",
+        "i32",
+        "bytes",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyResize",
+      "symbol": "ptyshim_resize",
+      "params": [
+        "i32",
+        "i32",
+        "i32"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyReapNohang",
+      "symbol": "ptyshim_reap_nohang",
+      "params": [
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyKill",
+      "symbol": "ptyshim_kill",
+      "params": [
+        "i32",
+        "i32"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyKillGroup",
+      "symbol": "ptyshim_kill_group",
+      "params": [
+        "i32",
+        "i32"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyExitCode",
+      "symbol": "ptyshim_exit_code",
+      "params": [
+        "i32"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyExitSignal",
+      "symbol": "ptyshim_exit_signal",
+      "params": [
+        "i32"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyRead",
+      "symbol": "ptyshim_read",
+      "params": [
+        "i32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyWrite",
+      "symbol": "ptyshim_write",
+      "params": [
+        "i32",
+        "bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "ptyClose",
+      "symbol": "ptyshim_close",
+      "params": [
+        "i32"
+      ],
+      "returns": "i32"
+    }
+  ],
+  "libraries": [
+    "./zig/libptyshim-linux-x64-musl.a"
+  ],
+  "system_libraries": []
+}
