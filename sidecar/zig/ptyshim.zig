@@ -1,4 +1,4 @@
-// ptyshim (POSIX): C-ABI surface for the ptylib sidecar, built on the vendored
+// ptyshim (POSIX): C-ABI surface for the pty-ts sidecar, built on the vendored
 // zigpty library (sidecar/zig/zigpty, pithings/zigpty, MIT). zigpty owns the
 // forkpty/chdir/exec/winsize/termios/fd-hygiene core; this file keeps only the
 // residual surface zigpty does not cover: blob parsing, O_NONBLOCK on the

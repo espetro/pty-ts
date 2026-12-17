@@ -1,6 +1,6 @@
 /**
  * Host-side adapter: implements PtyBackend by speaking the framed protocol
- * to a ptylib sidecar child process over its stdin/stdout. Runs in plain
+ * to a pty-ts sidecar child process over its stdin/stdout. Runs in plain
  * Node or inside a compiled server — only needs child_process and binary
  * frame handling, no native addons.
  */

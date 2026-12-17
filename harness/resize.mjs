@@ -1,5 +1,5 @@
 import { SidecarPtyBackend } from "../src/backend-sidecar.ts";
-const backend = new SidecarPtyBackend({ binaryPath: process.env["PTYLIB_SIDECAR"] ?? "/tmp/ptylib-sidecar" });
+const backend = new SidecarPtyBackend({ binaryPath: process.env["PTY_TS_SIDECAR"] ?? "/tmp/pty-ts-sidecar" });
 const proc = await backend.spawn({
   shell: "/bin/bash", args: [], cwd: "/tmp", cols: 80, rows: 24,
   env: { PATH: "/usr/bin:/bin", TERM: "xterm", HOME: "/tmp" },

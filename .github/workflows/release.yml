@@ -43,10 +43,10 @@ jobs:
         run: node node_modules/scriptc/launcher.mjs --version && node scripts/build-sidecars.mjs
       - name: smoke test the linux x64 sidecar
         run: |
-          PTYLIB_SIDECAR=sidecar/bin/linux-x64-gnu/ptylib-sidecar node --experimental-strip-types harness/smoke.mjs
-          PTYLIB_SIDECAR=sidecar/bin/linux-x64-gnu/ptylib-sidecar node --experimental-strip-types harness/lifecycle.mjs
-          PTYLIB_SIDECAR=sidecar/bin/linux-x64-gnu/ptylib-sidecar node --experimental-strip-types harness/resize.mjs
-          PTYLIB_SIDECAR=sidecar/bin/linux-x64-gnu/ptylib-sidecar node --experimental-strip-types harness/death-cascade.mjs
+          PTY_TS_SIDECAR=sidecar/bin/linux-x64-gnu/pty-ts-sidecar node --experimental-strip-types harness/smoke.mjs
+          PTY_TS_SIDECAR=sidecar/bin/linux-x64-gnu/pty-ts-sidecar node --experimental-strip-types harness/lifecycle.mjs
+          PTY_TS_SIDECAR=sidecar/bin/linux-x64-gnu/pty-ts-sidecar node --experimental-strip-types harness/resize.mjs
+          PTY_TS_SIDECAR=sidecar/bin/linux-x64-gnu/pty-ts-sidecar node --experimental-strip-types harness/death-cascade.mjs
       - name: verify tag matches package version
         run: |
           V=$(node -p "require('./package.json').version")
@@ -55,7 +55,7 @@ jobs:
         run: npm pack --dry-run
       - uses: actions/upload-artifact@v4
         with:
-          name: ptylib-${{ github.sha }}
+          name: pty-ts-${{ github.sha }}
           path: |
             sidecar/bin/
           retention-days: 7
@@ -76,7 +76,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - uses: actions/download-artifact@v4
         with:
-          name: ptylib-${{ github.sha }}
+          name: pty-ts-${{ github.sha }}
           path: sidecar/bin/
       - run: npm install --ignore-scripts
       - name: publish to npm
@@ -93,16 +93,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: ptylib-${{ github.sha }}
+          name: pty-ts-${{ github.sha }}
           path: sidecar/bin/
       - name: package sidecar archives
         run: |
           for dir in sidecar/bin/*/; do
             target=$(basename "$dir")
-            tar czf "ptylib-sidecar-${TAG}-${target}.tar.gz" -C "$dir" .
+            tar czf "pty-ts-sidecar-${TAG}-${target}.tar.gz" -C "$dir" .
           done
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          files: ptylib-sidecar-*.tar.gz
+          files: pty-ts-sidecar-*.tar.gz
           generate_release_notes: true

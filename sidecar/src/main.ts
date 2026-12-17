@@ -1,6 +1,6 @@
 /// <reference path="./ffi-decls.d.ts" />
 /**
- * ptylib sidecar server: owns pseudo-terminals on behalf of a host process.
+ * pty-ts sidecar server: owns pseudo-terminals on behalf of a host process.
  * Speaks the framed protocol on stdin/stdout; the host is our parent, so its
  * exit closes our stdin and we exit, taking the ptys with us.
  *

@@ -1,7 +1,7 @@
 # harness
 
 Verification scripts, run with `node` (or `node --experimental-strip-types`
-for the adapter-level ones). Point `PTYLIB_SIDECAR` at the binary under test.
+for the adapter-level ones). Point `PTY_TS_SIDECAR` at the binary under test.
 
 - `smoke.mjs` — spawn a shell, round-trip one command
 - `lifecycle.mjs` — exit-code capture and SIGKILL semantics
