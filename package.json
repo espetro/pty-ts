@@ -20,11 +20,22 @@
     "node-pty"
   ],
   "exports": {
-    ".": "./src/index.ts",
-    "./node-pty": "./src/backend-node-pty.ts",
-    "./sidecar": "./src/backend-sidecar.ts"
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    },
+    "./sidecar": {
+      "types": "./dist/src/backend-sidecar.d.ts",
+      "import": "./dist/src/backend-sidecar.js"
+    },
+    "./node-pty": {
+      "types": "./dist/src/backend-node-pty.d.ts",
+      "import": "./dist/src/backend-node-pty.js"
+    },
+    "./src/*": "./src/*"
   },
   "files": [
+    "dist",
     "src",
     "protocol",
     "sidecar/bin",
@@ -37,7 +48,9 @@
     "smoke:throughput": "node --experimental-strip-types harness/throughput.mjs",
     "smoke:lifecycle": "node --experimental-strip-types harness/lifecycle.mjs",
     "smoke:resize": "node --experimental-strip-types harness/resize.mjs",
-    "smoke:death-cascade": "node --experimental-strip-types harness/death-cascade.mjs"
+    "smoke:death-cascade": "node --experimental-strip-types harness/death-cascade.mjs",
+    "build": "tsc -p tsconfig.json",
+    "prepack": "tsc -p tsconfig.json"
   },
   "devDependencies": {
     "@scriptc/runtime-darwin-arm64": "0.6.0",
@@ -46,9 +59,20 @@
     "@scriptc/runtime-linux-arm64-musl": "0.6.0",
     "@scriptc/runtime-linux-x64-gnu": "0.6.0",
     "@scriptc/runtime-linux-x64-musl": "0.6.0",
-    "@scriptc/runtime-win32-x64-msvc": "0.6.0"
+    "@scriptc/runtime-win32-x64-msvc": "0.6.0",
+    "@types/node": "^24.19.5",
+    "node-pty": "^1.1.0",
+    "typescript": "^5.9.3"
   },
   "engines": {
     "node": ">=22.6"
+  },
+  "peerDependencies": {
+    "node-pty": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "node-pty": {
+      "optional": true
+    }
   }
 }

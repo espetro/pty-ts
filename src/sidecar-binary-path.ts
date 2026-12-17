@@ -7,7 +7,12 @@ export function defaultSidecarBinaryPath(): string {
   const target = hostTarget();
   const bin = hostTarget() === "windows-x64-gnu" ? "ptylib-sidecar.exe" : "ptylib-sidecar";
   const here = dirname(fileURLToPath(import.meta.url));
-  const candidate = join(here, "..", "sidecar", "bin", target, bin);
+  // src layout ships sidecar/bin beside src; dist layout nests one level deeper.
+  const candidates = [
+    join(here, "..", "sidecar", "bin", target, bin),
+    join(here, "..", "..", "sidecar", "bin", target, bin),
+  ];
+  const candidate = candidates.find((c) => existsSync(c)) ?? candidates[0]!;
   if (!existsSync(candidate)) {
     throw new Error(
       `ptylib has no prebuilt sidecar for ${target} at ${candidate}; ` +
