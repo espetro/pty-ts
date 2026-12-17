@@ -9,3 +9,4 @@ sidecar/bin/
 sidecar/.ffi.*.json
 sidecar/zig/*.a
 sidecar/zig/*.lib
+*.tgz
