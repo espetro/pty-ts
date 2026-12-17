@@ -20,8 +20,8 @@ int main(void) {
     SIZE_T attr_size = 0;
     InitializeProcThreadAttributeList(NULL, 1, 0, &attr_size);
     unsigned char* attr = (unsigned char*)malloc(attr_size);
-    if (!InitializeProcThreadAttributeList(attr, 1, 0, &attr_size)) return 14;
-    if (!UpdateProcThreadAttribute(attr, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hpc, sizeof(HPCON), NULL, NULL)) return 15;
+    if (!InitializeProcThreadAttributeList((LPPROC_THREAD_ATTRIBUTE_LIST)attr, 1, 0, &attr_size)) return 14;
+    if (!UpdateProcThreadAttribute((LPPROC_THREAD_ATTRIBUTE_LIST)attr, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hpc, sizeof(HPCON), NULL, NULL)) return 15;
 
     STARTUPINFOEXW si;
     memset(&si, 0, sizeof(si));
@@ -35,7 +35,7 @@ int main(void) {
         EXTENDED_STARTUPINFO_PRESENT, NULL, L"C:\\Windows\\Temp",
         (STARTUPINFOW*)&si, &pi);
     DWORD create_err = GetLastError();
-    DeleteProcThreadAttributeList(attr);
+    DeleteProcThreadAttributeList((LPPROC_THREAD_ATTRIBUTE_LIST)attr);
     if (!created) { printf("ref FAIL: CreateProcess err %lu\n", create_err); return 16; }
 
     CloseHandle(in_read);

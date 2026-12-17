@@ -1,17 +1,47 @@
 {
   "name": "ptylib",
-  "version": "0.0.1",
-  "description": "Pseudo-terminal management with pluggable backends: node-pty, or a native-compile-friendly sidecar",
+  "version": "0.1.0",
+  "description": "Pseudo-terminals for runtimes that cannot load native addons: a small sidecar process instead of N-API",
   "type": "module",
   "license": "MIT",
+  "repository": {"type": "git", "url": "git+https://github.com/espetro/ptylib.git"},
+  "homepage": "https://github.com/espetro/ptylib#readme",
+  "keywords": ["pty", "pseudo-terminal", "terminal", "conpty", "forkpty", "scriptc", "sidecar", "node-pty"],
   "exports": {
-    ".": "./src/index.ts",
-    "./node-pty": "./src/backend-node-pty.ts",
-    "./sidecar": "./src/backend-sidecar.ts",
-    "./backend-soft": "./src/backend-soft.ts",
-    "./soft": "./soft/pty.ts",
-    "./soft/ldisc": "./soft/ldisc.ts",
-    "./soft/streams": "./soft/streams.ts",
-    "./soft/node-streams": "./soft/node-streams.ts"
-  }
+    ".": {"types": "./dist/src/index.d.ts", "import": "./dist/src/index.js"},
+    "./sidecar": {"types": "./dist/src/backend-sidecar.d.ts", "import": "./dist/src/backend-sidecar.js"},
+    "./node-pty": {"types": "./dist/src/backend-node-pty.d.ts", "import": "./dist/src/backend-node-pty.js"},
+    "./backend-soft": {"types": "./dist/src/backend-soft.d.ts", "import": "./dist/src/backend-soft.js"},
+    "./soft": {"types": "./dist/soft/pty.d.ts", "import": "./dist/soft/pty.js"},
+    "./soft/ldisc": {"types": "./dist/soft/ldisc.d.ts", "import": "./dist/soft/ldisc.js"},
+    "./soft/streams": {"types": "./dist/soft/streams.d.ts", "import": "./dist/soft/streams.js"},
+    "./soft/node-streams": {"types": "./dist/soft/node-streams.d.ts", "import": "./dist/soft/node-streams.js"},
+    "./src/*": "./src/*"
+  },
+  "files": ["dist", "src", "protocol", "soft", "sidecar/bin", "README.md", "LICENSE"],
+  "scripts": {
+    "build:sidecars": "node scripts/build-sidecars.mjs",
+    "smoke": "node --experimental-strip-types harness/smoke.mjs",
+    "smoke:throughput": "node --experimental-strip-types harness/throughput.mjs",
+    "smoke:lifecycle": "node --experimental-strip-types harness/lifecycle.mjs",
+    "smoke:resize": "node --experimental-strip-types harness/resize.mjs",
+    "smoke:death-cascade": "node --experimental-strip-types harness/death-cascade.mjs",
+    "build": "tsc -p tsconfig.json",
+    "prepack": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@scriptc/runtime-darwin-arm64": "0.6.0",
+    "@scriptc/runtime-darwin-x64": "0.6.0",
+    "@scriptc/runtime-linux-arm64-gnu": "0.6.0",
+    "@scriptc/runtime-linux-arm64-musl": "0.6.0",
+    "@scriptc/runtime-linux-x64-gnu": "0.6.0",
+    "@scriptc/runtime-linux-x64-musl": "0.6.0",
+    "@scriptc/runtime-win32-x64-msvc": "0.6.0",
+    "@types/node": "^24.19.5",
+    "node-pty": "^1.1.0",
+    "typescript": "^5.9.3"
+  },
+  "engines": {"node": ">=22.6"},
+  "peerDependencies": {"node-pty": "^1.0.0"},
+  "peerDependenciesMeta": {"node-pty": {"optional": true}}
 }

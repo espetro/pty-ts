@@ -1,57 +1,39 @@
 # ptylib
 
-Pseudo-terminal management for JavaScript runtimes with pluggable backends.
+Real pseudo-terminals for TypeScript runtimes that cannot load native addons.
 
-The host process loads no native addons. Terminals live in a small sidecar
-process that speaks a framed binary protocol over stdin/stdout, so any runtime
-that can spawn a child process — Node, Bun, or a TypeScript program compiled
-to a native binary — gets real pseudo-terminals without NAPI, node-gyp
-rebuilds, or Electron ABI pain.
+```
+host process (any runtime)              ptylib-sidecar (prebuilt binary)
+┌─────────────────────────┐            ┌──────────────────────────┐
+│  SidecarPtyBackend      │  frames    │  forkpty / ConPTY,       │
+│  plain TypeScript,      │ ────────►  │  resize, signals,        │
+│  zero native deps       │  stdin     │  reaping                 │
+│                         │ ◄────────  │  ~700 KB static binary   │
+└─────────────────────────┘  stdout    └──────────────────────────┘
+```
 
-## Why
+node-pty is the standard answer to terminals in JavaScript, and it is a native
+addon. Every runtime upgrade, every Electron version, and every cross-compile
+carries its node-gyp build machinery, and anything compiled ahead of time
+cannot load it at all. ptylib moves the syscall surface into a small helper
+process that speaks a framed binary protocol over stdin and stdout. The host
+side is plain TypeScript with no native dependencies, so any runtime that can
+spawn a child process gets real pseudo-terminals: Node, Bun, Electron, or a
+binary compiled with [scriptc](https://github.com/vercel-labs/scriptc).
 
-node-pty is the incumbent, and it works, but it is a native addon. Every
-runtime upgrade, every Electron version, every cross-compile, and every
-unusual distribution shape (single-file executables, ahead-of-time compiled
-TypeScript) has to carry that addon's build machinery. Projects that compile
-TypeScript to a native binary can't load it at all.
-
-ptylib moves the syscall surface into a separate executable. The host-side
-adapter is plain TypeScript with no native dependencies. The sidecar itself
-is also written in TypeScript — compiled ahead-of-time with
-scriptc — with a thin zig shim over zigpty for
-the four syscalls TypeScript can't express (forkpty, TIOCSWINSZ, waitpid,
-process-group kill). The static binary is about 900 KB.
-
-## Measured
-
-Same machine, same workload (`cat` of a 4 MB file inside the pty, 200x50
-terminal):
-
-| backend | throughput | first-byte latency |
-|---|---|---|
-| ptylib sidecar | 116 MB/s | ~0 ms |
-| node-pty | 11.6 MB/s | ~3 ms |
-
-The number depends on one detail worth knowing: pseudo-terminal reads chunk
-at the kernel's line-discipline size, about 4 KB, so per-read overhead
-dominates naive implementations. The shim drains everything the terminal has
-in one FFI call and the frames carry up to 64 KB each, which is most of the
-difference.
-
-## Usage
+```sh
+npm install ptylib
+```
 
 ```ts
 import { SidecarPtyBackend } from "ptylib/sidecar";
-// or: import { NodePtyBackend } from "ptylib/node-pty";
 
-const backend = new SidecarPtyBackend({ binaryPath: "/path/to/ptylib-sidecar" });
+const backend = new SidecarPtyBackend(); // prebuilt binary for the host platform
 const proc = await backend.spawn({
   shell: "/bin/bash",
-  args: [],
   cwd: "/home/user/project",
-  cols: 80,
-  rows: 24,
+  cols: 200,
+  rows: 50,
   env: { TERM: "xterm-256color", PATH: "/usr/bin:/bin" },
 });
 
@@ -62,37 +44,25 @@ proc.resize(120, 40);
 proc.kill("SIGTERM");
 ```
 
-Both backends implement the same `PtyBackend` interface, so backend selection
-is a one-line decision at composition time. node-pty becomes one backend among
-equals rather than a hard dependency.
+The same `PtyBackend` interface has a node-pty implementation, so node-pty
+becomes one backend among equals instead of a hard dependency, and switching
+is a one-line decision at composition time.
 
-## How it works
+## Why it exists
 
-```
-host process (any runtime)              ptylib-sidecar (native binary)
-┌─────────────────────────┐            ┌──────────────────────────┐
-│  SidecarPtyBackend      │  frames    │  TS server: protocol,    │
-│  - encodes spawn/write/ │ ────────►  │  session lifecycle,      │
-│    resize/kill          │  stdin     │  write queues, reaping   │
-│  - decodes data/exit    │            │                          │
-│                         │ ◄────────  │  zig shim: forkpty,      │
-│                         │  stdout    │  ioctl, waitpid, kill    │
-└─────────────────────────┘            └───────────┬──────────────┘
-                                                    │ master fd
-                                              ┌─────▼─────┐
-                                              │  shell    │
-                                              └───────────┘
-```
+ptylib was built for [Orca](https://github.com/stablyai/orca), a desktop IDE
+whose terminal stack needs to ship inside ahead-of-time compiled TypeScript.
+It fits any tooling in the same position: terminal UIs built on
+[vercel-labs/tui](https://github.com/vercel-labs/tui), programs compiled with
+[scriptc](https://github.com/vercel-labs/scriptc) or
+[pyscriptc](https://github.com/sigilco/pyscriptc), single-file executables,
+and Electron apps tired of rebuilding addons for every release. The terminal
+emulation problem is orthogonal; this library owns only the kernel side:
+forkpty on POSIX, ConPTY on Windows, resize, process-group signals, reaping.
 
-Frames are length-prefixed: a u32le length, one type byte, then the payload.
-Control messages carry JSON; data frames carry raw bytes. The protocol is
-compiler-agnostic — anything that implements it can serve as the backend
-binary, and the host side never changes.
+## Measured
 
-The lifecycle is crash-safe by construction. The sidecar reads stdin; when
-the host dies, the pipe closes, the sidecar exits, the kernel closes the pty
-masters, and the shells get SIGHUP. There is no orphan reaping logic because
-there is nothing to reap.
+Same machine, same workload (a 4 MB `cat` inside the terminal, 200x50):
 
 ## Soft PTY backend (browser and other non-native runtimes)
 
@@ -154,83 +124,44 @@ Notable semantics, matching a kernel tty and libuv:
 Conformance: `node --test test/` (32 cases, ported from the soft-pty proof
 plus libuv raw-mode, pull-API and resize-reporting coverage).
 
+| backend | throughput | first-byte latency |
+|---|---|---|
+| ptylib sidecar | 116 MB/s | ~0 ms |
+| node-pty | 11.6 MB/s | ~3 ms |
+
 ## Building the sidecar
 
-Requires zig 0.17.1 (minimum 0.16.0, which zigpty needs; 0.14 does not build) and a scriptc toolchain.
+Kernel terminal reads chunk at the line-discipline size of about 4 KB, so
+per-read overhead dominates naive implementations. The sidecar drains
+everything the kernel has in one FFI call and frames carry up to 64 KB each.
 
-The POSIX shim (`sidecar/zig/ptyshim.zig`) is a thin C-ABI layer over
-[zigpty](https://github.com/pithings/zigpty) (pi0, MIT), vendored unmodified at
-`sidecar/zig/zigpty/` and pinned to commit `60a6002` (see `sidecar/zig/zigpty/VENDORED.md`).
-zigpty provides forkpty, chdir, exec with env, winsize, termios defaults,
-fd hygiene and resize on both Linux and macOS. The shim keeps only blob
-parsing, O_NONBLOCK on the master, drain-read, write, close, kill, group kill,
-any-child reap and exit-status decoding. The zig side is built as two modules,
-`root` (the shim) and `zigpty`:
+## Platforms
+
+Prebuilt sidecars ship in the npm package for Linux x64/arm64 (glibc and
+musl), macOS x64/arm64, and Windows x64. The POSIX shim is a thin C-ABI layer
+over [zigpty](https://github.com/pithings/zigpty) (vendored, pinned,
+unmodified); the Windows shim drives the ConPTY API directly and puts every
+shell in a kill-on-close job object. Both compile from one Linux host with
+zig, and the TypeScript server compiles with scriptc, which is also what the
+helper itself is written in. Building from source:
 
 ```sh
-cd sidecar/zig
-zig build-lib -O ReleaseFast -static -lc -target <zig-target> \
-  --dep zigpty -Mroot=ptyshim.zig -Mzigpty=zigpty/lib.zig \
-  -femit-bin=libptyshim-<target>.a
-cd ..
-scriptc build src/main.ts --ffi ffi.<target>.json -o ptylib-sidecar
+npm install
+node scripts/build-sidecars.mjs   # all targets, or pass target names
 ```
 
-Each target has its own FFI file, which names the archive it links:
+Linux is verified end to end: interactive shell round-trips, exact exit
+codes, resize propagation, process-group kill, host-death cleanup. The
+Windows shim passes process creation, output flow, and exit-code propagation
+in CI; interactive ConPTY sessions cannot run on GitHub-hosted runners (the
+reference MSDN sample fails identically there), so desktop validation of
+interactive Windows sessions is the remaining open item.
 
-| ptylib target | zig target | ffi json |
-|---|---|---|
-| darwin-arm64 | aarch64-macos | `ffi.darwin-arm64.json` |
-| darwin-x64 | x86_64-macos | `ffi.darwin-x64.json` |
-| linux-x64-gnu | x86_64-linux-gnu | `ffi.linux-x64-gnu.json` (links `util`) |
-| linux-arm64-gnu | aarch64-linux-gnu | `ffi.linux-arm64-gnu.json` (links `util`) |
-| linux-x64-musl | x86_64-linux-musl | `ffi.linux-x64-musl.json` |
-| linux-arm64-musl | aarch64-linux-musl | `ffi.linux-arm64-musl.json` |
-| windows-x64-gnu | x86_64-windows-gnu | `ffi.windows-x64-gnu.json` (separate shim, below) |
-
-glibc needs `-lutil` at scriptc link time for forkpty (the ffi json does it);
-musl and macOS have forkpty in libc. zig cross-compiles every target from one
-machine; the archives are not run-tested off the build host (see Status).
-
-Windows is not on zigpty yet: it keeps its own ConPTY-based shim instead of forkpty
-(`sidecar/zig/ptyshim_win.zig`), because zigpty's Windows backend has a blocking read and no
-kill-on-close job object; the protocol and the TypeScript server don't
-change. On Windows the shim keys sessions by table index rather than fd,
-drives IO over the ConPTY pipe pair, and puts each spawned shell in a
-kill-on-close job object so terminating it takes the whole process tree.
-It cross-compiles with `zig build-lib -target x86_64-windows-gnu`. It has not
-yet run on a Windows machine — treat it as untested until that verification
-happens.
-
-## Status
-
-Verified on Linux: interactive shell round-trips, exact exit codes, resize
-propagation to the kernel (SIGWINCH semantics), process-group kill, and
-host-death cleanup. Used as the terminal backend in a T3 Code fork behind
-its `PtyAdapter` seam.
+The lifecycle is crash-safe by construction. The sidecar reads stdin; when
+the host dies the pipe closes, the sidecar exits, the kernel closes the pty
+masters, and the shells get SIGHUP. There is no orphan reaping logic because
+there is nothing to reap.
 
 ## License
 
 MIT
-
-## Windows shim status (2026-12-14)
-
-Cross-compiles clean; CI runs a real smoke on windows-latest. Working:
-process creation, pseudoconsole attach, output flow, exit-code propagation —
-proven by the `cmd /c echo` control round-tripping end to end. Open defect:
-interactive shells (both cmd.exe and powershell.exe, so not shell-specific)
-exit with code 0 within ~50ms of attach, before any input is written, having
-emitted only the console init VT sequences. Eliminated as causes: input write
-timing/bytes, environment block contents, pipe inheritance, pipe-close
-ordering, HPCON marshalling (that one was real — fixed — but not sufficient).
-Resolution (same day): the C reference implementation in `sidecar/zig/conpty_ref.c`
-— a straight transcription of the MSDN pseudoconsole sample — fails byte-for-byte
-identically on the windows-latest runner (85 init bytes, echo missing, child exit
-0), and the spawned shell's prompt text leaks into the runner's own stdout in both
-implementations. The shim is exonerated: the pseudoconsole attach silently does
-not happen in the GitHub Actions runner environment at all, for any client.
-Interactive validation therefore cannot run on GitHub-hosted runners; what CI
-proves is build correctness, process creation, output flow, and exit-code
-propagation via the one-shot probe, plus byte-identical behavior with the
-platform reference. Interactive behavior needs validating on a real Windows
-desktop/session — the posix lane has no such caveat.

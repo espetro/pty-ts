@@ -1,0 +1,109 @@
+name: release
+
+# verify + build sidecars (no secrets) -> publish (npm-publish approval gate)
+# -> github-release. A failure points at one stage and re-run resumes from it.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to dry run against, e.g. v0.1.0 (verifies, never publishes)"
+        required: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  ZIG_VERSION: "0.17.1"
+  SCRIPTC_VERSION: "0.6.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: install zig
+        run: |
+          curl -sL https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz | tar xJ -C /tmp
+          echo "/tmp/zig-x86_64-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
+      - run: npm install
+      - run: npm i --no-save scriptc@${SCRIPTC_VERSION}
+      - name: build all sidecar targets
+        run: npx scriptc --version && node scripts/build-sidecars.mjs
+        env:
+          PATH: ${{ github.workspace }}/node_modules/.bin:$PATH
+      - name: smoke test the linux x64 sidecar
+        run: |
+          PTYLIB_SIDECAR=sidecar/bin/linux-x64-gnu/ptylib-sidecar node --experimental-strip-types harness/smoke.mjs
+          PTYLIB_SIDECAR=sidecar/bin/linux-x64-gnu/ptylib-sidecar node --experimental-strip-types harness/lifecycle.mjs
+          PTYLIB_SIDECAR=sidecar/bin/linux-x64-gnu/ptylib-sidecar node --experimental-strip-types harness/resize.mjs
+          PTYLIB_SIDECAR=sidecar/bin/linux-x64-gnu/ptylib-sidecar node --experimental-strip-types harness/death-cascade.mjs
+      - name: verify tag matches package version
+        run: |
+          V=$(node -p "require('./package.json').version")
+          [ "$V" = "${TAG#v}" ] || { echo "version mismatch: package.json at $V, tag $TAG"; exit 1; }
+      - name: pack dry run
+        run: npm pack --dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ptylib-${{ github.sha }}
+          path: |
+            sidecar/bin/
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: ptylib-${{ github.sha }}
+          path: sidecar/bin/
+      - name: publish to npm
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ptylib-${{ github.sha }}
+          path: sidecar/bin/
+      - name: package sidecar archives
+        run: |
+          for dir in sidecar/bin/*/; do
+            target=$(basename "$dir")
+            tar czf "ptylib-sidecar-${TAG}-${target}.tar.gz" -C "$dir" .
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          files: ptylib-sidecar-*.tar.gz
+          generate_release_notes: true

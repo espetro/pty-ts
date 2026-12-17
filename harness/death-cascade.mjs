@@ -1,10 +1,11 @@
 // host-death cascade: kill the host adapter process tree root, verify the
 // sidecar exits and the child shell is reaped (no orphans)
 import { spawn } from "node:child_process";
+process.env.PTYLIB_BACKEND_URL = new URL("../src/backend-sidecar.ts", import.meta.url).href;
 
 // launch a "host" that spawns the sidecar and one long-running shell, then reports pids
 const host = spawn("node", ["--experimental-strip-types", "-e", `
-const { SidecarPtyBackend } = await import(new URL("../src/backend-sidecar.ts", import.meta.url).href);
+const { SidecarPtyBackend } = await import(process.env.PTYLIB_BACKEND_URL);
 const backend = new SidecarPtyBackend({ binaryPath: process.env["PTYLIB_SIDECAR"] ?? "/tmp/ptylib-sidecar" });
 const proc = await backend.spawn({
   shell: "/bin/bash", args: ["-c", "sleep 300"], cwd: "/tmp", cols: 80, rows: 24,
