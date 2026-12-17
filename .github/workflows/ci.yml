@@ -6,6 +6,18 @@ on:
   pull_request:
 
 jobs:
+  soft-tests:
+    # The soft/ pty pair is pure TS with no build step: node's type stripping
+    # runs the conformance suite directly. Needs node >= 22.18 for unflagged
+    # .ts execution.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node --test test/
+
   cross-compile:
     # The shim builds for every target from one linux box: the distribution
     # property the zig choice was made for. A build break on any target
