@@ -119,8 +119,8 @@ function buildTarget(name) {
   mkdirSync(outDir, { recursive: true });
   const out = join(outDir, t.exe ? "ptylib-sidecar.exe" : "ptylib-sidecar");
   run(
-    "scriptc",
-    ["build", join(root, "sidecar", "src", "main.ts"), "--ffi", ffiOut, "-o", out],
+    process.execPath,
+    [join(root, "node_modules", "scriptc", "launcher.mjs"), "build", join(root, "sidecar", "src", "main.ts"), "--ffi", ffiOut, "-o", out],
     { SCRIPTC_TARGET: t.scriptc, SCRIPTC_RUNTIME_PACK: pack }
   );
   console.log(`${name}: ${out}`);
