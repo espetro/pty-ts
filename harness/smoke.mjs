@@ -1,7 +1,7 @@
 // smoke: spawn bash through the compiled sidecar, write a command, expect output
 import { spawn } from "node:child_process";
 
-const child = spawn(process.env["PTYLIB_SIDECAR"] ?? "/tmp/ptylib-sidecar", [], { stdio: ["pipe", "pipe", "inherit"] });
+const child = spawn(process.env["PTY_TS_SIDECAR"] ?? "/tmp/pty-ts-sidecar", [], { stdio: ["pipe", "pipe", "inherit"] });
 
 function frame(type, payload) {
   const out = Buffer.alloc(5 + payload.length);

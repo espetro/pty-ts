@@ -1,14 +1,14 @@
 {
-  "name": "ptylib",
+  "name": "@espetro/pty-ts",
   "version": "0.1.1",
   "description": "Pseudo-terminals for runtimes that cannot load native addons: a small sidecar process instead of N-API",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/espetro/ptylib.git"
+    "url": "git+https://github.com/espetro/pty-ts.git"
   },
-  "homepage": "https://github.com/espetro/ptylib#readme",
+  "homepage": "https://github.com/espetro/pty-ts#readme",
   "keywords": [
     "pty",
     "pseudo-terminal",

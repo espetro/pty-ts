@@ -4,7 +4,7 @@
  * implements SoftRuntime once; the pty pair, line discipline, termios,
  * winsize, signal escalation and PtyProcess surface are all shared code in
  * ../soft/. The runtime owns the slave<->process transport and decides what
- * "deliver SIG" means; ptylib only says which job should get it.
+ * "deliver SIG" means; pty-ts only says which job should get it.
  *
  * Dependency-free like the rest of soft/: no node:/DOM imports.
  */
@@ -50,7 +50,7 @@ export function createSoftBackend(rt: SoftRuntime, opts: SoftBackendOptions = {}
       const dataCbs = new Set<(d: string) => void>();
       const exitCbs = new Set<(e: PtyExitEvent) => void>();
       let exitEvent: PtyExitEvent | null = null;
-      // The master is what ptylib consumers see: echo + program output.
+      // The master is what pty-ts consumers see: echo + program output.
       pty.master.onData((b) => {
         const s = dec.decode(b, { stream: true });
         dataCbs.forEach((cb) => cb(s));
@@ -60,7 +60,7 @@ export function createSoftBackend(rt: SoftRuntime, opts: SoftBackendOptions = {}
       let exited = false;
       let escalated = false;
       let killTimer: ReturnType<typeof setTimeout> | undefined;
-      // ptylib never kills by itself; the backend turns ldisc signals into
+      // pty-ts never kills by itself; the backend turns ldisc signals into
       // delivery (cooperative, via the runtime) + SIGKILL escalation for
       // wedged jobs.
       pty.onSignal((sig: Signal, j) => {

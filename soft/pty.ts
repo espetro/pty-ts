@@ -15,7 +15,7 @@ export { LineDiscipline } from "./ldisc.ts";
 export type { Signal, Termios };
 export { makeRaw, defaultTermios };
 
-/** Opaque to ptylib: each consumer passes its own job identifier. */
+/** Opaque to pty-ts: each consumer passes its own job identifier. */
 export type JobId = unknown;
 
 export interface Winsize {
@@ -72,7 +72,7 @@ export interface SoftPty {
   setForeground(job: JobId | readonly JobId[] | null): void;
   getForeground(): JobId | readonly JobId[] | null;
   /**
-   * The runtime installs this once. ptylib never kills anything itself;
+   * The runtime installs this once. pty-ts never kills anything itself;
    * it only says "deliver SIG to this job". With a foreground set, the
    * callback fires once per member. Returns an unsubscribe.
    */

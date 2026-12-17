@@ -1,6 +1,6 @@
 /**
  * node:stream adapters over a SoftPty — the Node-side counterpart of
- * ./streams.ts (web streams). Import via "ptylib/soft/node-streams"; this
+ * ./streams.ts (web streams). Import via "@espetro/pty-ts/soft/node-streams"; this
  * file pulls in node:stream so it is not for browser bundles.
  *
  *   masterInput   <- terminal keystrokes/paste   (Writable -> master.write)

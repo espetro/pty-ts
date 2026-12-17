@@ -5,7 +5,7 @@
 //
 //   node scripts/build-sidecars.mjs [target ...]      (default: all)
 //
-// Outputs land in sidecar/bin/<target>/ptylib-sidecar[.exe].
+// Outputs land in sidecar/bin/<target>/pty-ts-sidecar[.exe].
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -117,7 +117,7 @@ function buildTarget(name) {
   writeFileSync(ffiOut, JSON.stringify(ffi, null, 2));
   const outDir = join(root, "sidecar", "bin", name);
   mkdirSync(outDir, { recursive: true });
-  const out = join(outDir, t.exe ? "ptylib-sidecar.exe" : "ptylib-sidecar");
+  const out = join(outDir, t.exe ? "pty-ts-sidecar.exe" : "pty-ts-sidecar");
   run(
     process.execPath,
     [join(root, "node_modules", "scriptc", "launcher.mjs"), "build", join(root, "sidecar", "src", "main.ts"), "--ffi", ffiOut, "-o", out],

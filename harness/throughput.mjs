@@ -1,7 +1,7 @@
 // end-to-end through the actual library API + throughput measurement
 import { SidecarPtyBackend } from "../src/backend-sidecar.ts";
 
-const backend = new SidecarPtyBackend({ binaryPath: process.env["PTYLIB_SIDECAR"] ?? "/tmp/ptylib-sidecar" });
+const backend = new SidecarPtyBackend({ binaryPath: process.env["PTY_TS_SIDECAR"] ?? "/tmp/pty-ts-sidecar" });
 
 // correctness: interactive round-trip through the adapter API
 const proc = await backend.spawn({

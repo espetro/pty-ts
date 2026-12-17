@@ -1,9 +1,9 @@
-# ptylib
+# @espetro/pty-ts
 
 Real pseudo-terminals for TypeScript runtimes that cannot load native addons.
 
 ```
-host process (any runtime)              ptylib-sidecar (prebuilt binary)
+host process (any runtime)              pty-ts-sidecar (prebuilt binary)
 ┌─────────────────────────┐            ┌──────────────────────────┐
 │  SidecarPtyBackend      │  frames    │  forkpty / ConPTY,       │
 │  plain TypeScript,      │ ────────►  │  resize, signals,        │
@@ -15,18 +15,18 @@ host process (any runtime)              ptylib-sidecar (prebuilt binary)
 node-pty is the standard answer to terminals in JavaScript, and it is a native
 addon. Every runtime upgrade, every Electron version, and every cross-compile
 carries its node-gyp build machinery, and anything compiled ahead of time
-cannot load it at all. ptylib moves the syscall surface into a small helper
+cannot load it at all. pty-ts moves the syscall surface into a small helper
 process that speaks a framed binary protocol over stdin and stdout. The host
 side is plain TypeScript with no native dependencies, so any runtime that can
 spawn a child process gets real pseudo-terminals: Node, Bun, Electron, or a
 binary compiled with [scriptc](https://github.com/vercel-labs/scriptc).
 
 ```sh
-npm install ptylib
+npm install @espetro/pty-ts
 ```
 
 ```ts
-import { SidecarPtyBackend } from "ptylib/sidecar";
+import { SidecarPtyBackend } from "@espetro/pty-ts/sidecar";
 
 const backend = new SidecarPtyBackend(); // prebuilt binary for the host platform
 const proc = await backend.spawn({
@@ -50,7 +50,7 @@ is a one-line decision at composition time.
 
 ## Why it exists
 
-ptylib was built for [Orca](https://github.com/stablyai/orca), a desktop IDE
+pty-ts was built for [Orca](https://github.com/stablyai/orca), a desktop IDE
 whose terminal stack needs to ship inside ahead-of-time compiled TypeScript.
 It fits any tooling in the same position: terminal UIs built on
 [vercel-labs/tui](https://github.com/vercel-labs/tui), programs compiled with
@@ -64,17 +64,22 @@ forkpty on POSIX, ConPTY on Windows, resize, process-group signals, reaping.
 
 Same machine, same workload (a 4 MB `cat` inside the terminal, 200x50):
 
+| backend | throughput | first-byte latency |
+|---|---|---|
+| pty-ts sidecar | 116 MB/s | ~0 ms |
+| node-pty | 11.6 MB/s | ~3 ms |
+
 ## Soft PTY backend (browser and other non-native runtimes)
 
 For runtimes that cannot spawn the sidecar — a browser tab running processes
-in WASM, an in-process worker host — `ptylib/soft` provides a userspace
+in WASM, an in-process worker host — `@espetro/pty-ts/soft` provides a userspace
 pseudo-terminal: a byte-level line discipline (canonical mode, echo, erase
 keys, signals, termios, winsize) implemented in pure TypeScript with no
 `node:` or DOM imports. It is the same object model a kernel pty has: a
 `master` (the terminal side, e.g. xterm.js) and a `slave` (the process side).
 
 ```ts
-import { createPty } from "ptylib/soft";
+import { createPty } from "@espetro/pty-ts/soft";
 
 const pty = createPty({ cols: 80, rows: 24 });
 pty.master.write("ls -la\r");        // keystrokes -> line discipline
@@ -83,14 +88,14 @@ pty.slave.write("total 0\n");        // process stdout -> master.onData (with ON
 pty.setForeground(job);              // tcsetpgrp: who gets ^C/^\/^Z/SIGWINCH
 ```
 
-`ptylib/backend-soft` implements the same `PtyBackend` contract as the other
+`@espetro/pty-ts/backend-soft` implements the same `PtyBackend` contract as the other
 backends. A runtime supplies one seam — `SoftRuntime.spawnOnPty(input, pty)`
-returning `{ output, exit, kill }` — and ptylib owns the pty pair, signal
+returning `{ output, exit, kill }` — and pty-ts owns the pty pair, signal
 escalation (cooperative signal, then hard kill after a grace period), and the
 `PtyProcess` surface:
 
 ```ts
-import { createSoftBackend } from "ptylib/backend-soft";
+import { createSoftBackend } from "@espetro/pty-ts/backend-soft";
 
 const backend = createSoftBackend({
   spawnOnPty: async (input, pty) => ({
@@ -102,8 +107,8 @@ const backend = createSoftBackend({
 const proc = await backend.spawn({ shell, args, cwd, cols, rows, env });
 ```
 
-`ptylib/soft/streams` adapts a `SoftPty` to web `ReadableStream`/
-`WritableStream` pairs (master and slave directions); `ptylib/soft/node-streams`
+`@espetro/pty-ts/soft/streams` adapts a `SoftPty` to web `ReadableStream`/
+`WritableStream` pairs (master and slave directions); `@espetro/pty-ts/soft/node-streams`
 does the same for `node:stream`.
 
 Notable semantics, matching a kernel tty and libuv:
@@ -123,11 +128,6 @@ Notable semantics, matching a kernel tty and libuv:
 
 Conformance: `node --test test/` (32 cases, ported from the soft-pty proof
 plus libuv raw-mode, pull-API and resize-reporting coverage).
-
-| backend | throughput | first-byte latency |
-|---|---|---|
-| ptylib sidecar | 116 MB/s | ~0 ms |
-| node-pty | 11.6 MB/s | ~3 ms |
 
 ## Building the sidecar
 
