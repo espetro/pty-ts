@@ -1,4 +1,4 @@
-# @espetro/pty-ts
+# pty-ts
 
 Real pseudo-terminals for TypeScript runtimes that cannot load native addons.
 
@@ -22,11 +22,11 @@ spawn a child process gets real pseudo-terminals: Node, Bun, Electron, or a
 binary compiled with [scriptc](https://github.com/vercel-labs/scriptc).
 
 ```sh
-npm install @espetro/pty-ts
+npm install pty-ts
 ```
 
 ```ts
-import { SidecarPtyBackend } from "@espetro/pty-ts/sidecar";
+import { SidecarPtyBackend } from "pty-ts/sidecar";
 
 const backend = new SidecarPtyBackend(); // prebuilt binary for the host platform
 const proc = await backend.spawn({
@@ -72,14 +72,14 @@ Same machine, same workload (a 4 MB `cat` inside the terminal, 200x50):
 ## Soft PTY backend (browser and other non-native runtimes)
 
 For runtimes that cannot spawn the sidecar — a browser tab running processes
-in WASM, an in-process worker host — `@espetro/pty-ts/soft` provides a userspace
+in WASM, an in-process worker host — `pty-ts/soft` provides a userspace
 pseudo-terminal: a byte-level line discipline (canonical mode, echo, erase
 keys, signals, termios, winsize) implemented in pure TypeScript with no
 `node:` or DOM imports. It is the same object model a kernel pty has: a
 `master` (the terminal side, e.g. xterm.js) and a `slave` (the process side).
 
 ```ts
-import { createPty } from "@espetro/pty-ts/soft";
+import { createPty } from "pty-ts/soft";
 
 const pty = createPty({ cols: 80, rows: 24 });
 pty.master.write("ls -la\r");        // keystrokes -> line discipline
@@ -88,14 +88,14 @@ pty.slave.write("total 0\n");        // process stdout -> master.onData (with ON
 pty.setForeground(job);              // tcsetpgrp: who gets ^C/^\/^Z/SIGWINCH
 ```
 
-`@espetro/pty-ts/backend-soft` implements the same `PtyBackend` contract as the other
+`pty-ts/backend-soft` implements the same `PtyBackend` contract as the other
 backends. A runtime supplies one seam — `SoftRuntime.spawnOnPty(input, pty)`
 returning `{ output, exit, kill }` — and pty-ts owns the pty pair, signal
 escalation (cooperative signal, then hard kill after a grace period), and the
 `PtyProcess` surface:
 
 ```ts
-import { createSoftBackend } from "@espetro/pty-ts/backend-soft";
+import { createSoftBackend } from "pty-ts/backend-soft";
 
 const backend = createSoftBackend({
   spawnOnPty: async (input, pty) => ({
@@ -107,8 +107,8 @@ const backend = createSoftBackend({
 const proc = await backend.spawn({ shell, args, cwd, cols, rows, env });
 ```
 
-`@espetro/pty-ts/soft/streams` adapts a `SoftPty` to web `ReadableStream`/
-`WritableStream` pairs (master and slave directions); `@espetro/pty-ts/soft/node-streams`
+`pty-ts/soft/streams` adapts a `SoftPty` to web `ReadableStream`/
+`WritableStream` pairs (master and slave directions); `pty-ts/soft/node-streams`
 does the same for `node:stream`.
 
 Notable semantics, matching a kernel tty and libuv:
