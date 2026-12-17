@@ -8,6 +8,7 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { FrameDecoder, FrameType, encodeFrame, encodeJson } from "../protocol/frames.ts";
 import type { PtyBackend, PtyProcess, PtyExitEvent, PtySpawnInput } from "./types.ts";
+import { defaultSidecarBinaryPath } from "./sidecar-binary-path.ts";
 
 const SIGS: Record<string, number> = {
   SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15, SIGWINCH: 28,
@@ -31,7 +32,8 @@ interface PendingSpawn {
 }
 
 export interface SidecarBackendOptions {
-  binaryPath: string;
+  /** Defaults to the prebuilt sidecar for the host platform shipped in the npm package. */
+  binaryPath?: string;
 }
 
 export class SidecarPtyBackend implements PtyBackend {
@@ -43,8 +45,8 @@ export class SidecarPtyBackend implements PtyBackend {
   private textDecoder = new TextDecoder();
   private encoder = new TextEncoder();
 
-  constructor(options: SidecarBackendOptions) {
-    this.child = spawn(options.binaryPath, [], { stdio: ["pipe", "pipe", "inherit"] });
+  constructor(options: SidecarBackendOptions = {}) {
+    this.child = spawn(options.binaryPath ?? defaultSidecarBinaryPath(), [], { stdio: ["pipe", "pipe", "inherit"] });
     this.child.stdout!.on("data", (chunk: Buffer) => this.onChunk(chunk));
     // Parent death is the sidecar's shutdown signal; if it dies first every
     // pending and live session is reported exited so nothing hangs forever.

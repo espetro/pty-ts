@@ -5,3 +5,8 @@ node_modules/
 *.exp
 *.pdb
 dist/
+sidecar/bin/
+sidecar/.ffi.*.json
+sidecar/zig/*.a
+sidecar/zig/*.lib
+*.tgz
