@@ -1,24 +1,68 @@
 {
   "name": "ptylib",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pseudo-terminals for runtimes that cannot load native addons: a small sidecar process instead of N-API",
   "type": "module",
   "license": "MIT",
-  "repository": {"type": "git", "url": "git+https://github.com/espetro/ptylib.git"},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/espetro/ptylib.git"
+  },
   "homepage": "https://github.com/espetro/ptylib#readme",
-  "keywords": ["pty", "pseudo-terminal", "terminal", "conpty", "forkpty", "scriptc", "sidecar", "node-pty"],
+  "keywords": [
+    "pty",
+    "pseudo-terminal",
+    "terminal",
+    "conpty",
+    "forkpty",
+    "scriptc",
+    "sidecar",
+    "node-pty"
+  ],
   "exports": {
-    ".": {"types": "./dist/src/index.d.ts", "import": "./dist/src/index.js"},
-    "./sidecar": {"types": "./dist/src/backend-sidecar.d.ts", "import": "./dist/src/backend-sidecar.js"},
-    "./node-pty": {"types": "./dist/src/backend-node-pty.d.ts", "import": "./dist/src/backend-node-pty.js"},
-    "./backend-soft": {"types": "./dist/src/backend-soft.d.ts", "import": "./dist/src/backend-soft.js"},
-    "./soft": {"types": "./dist/soft/pty.d.ts", "import": "./dist/soft/pty.js"},
-    "./soft/ldisc": {"types": "./dist/soft/ldisc.d.ts", "import": "./dist/soft/ldisc.js"},
-    "./soft/streams": {"types": "./dist/soft/streams.d.ts", "import": "./dist/soft/streams.js"},
-    "./soft/node-streams": {"types": "./dist/soft/node-streams.d.ts", "import": "./dist/soft/node-streams.js"},
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    },
+    "./sidecar": {
+      "types": "./dist/src/backend-sidecar.d.ts",
+      "import": "./dist/src/backend-sidecar.js"
+    },
+    "./node-pty": {
+      "types": "./dist/src/backend-node-pty.d.ts",
+      "import": "./dist/src/backend-node-pty.js"
+    },
+    "./backend-soft": {
+      "types": "./dist/src/backend-soft.d.ts",
+      "import": "./dist/src/backend-soft.js"
+    },
+    "./soft": {
+      "types": "./dist/soft/pty.d.ts",
+      "import": "./dist/soft/pty.js"
+    },
+    "./soft/ldisc": {
+      "types": "./dist/soft/ldisc.d.ts",
+      "import": "./dist/soft/ldisc.js"
+    },
+    "./soft/streams": {
+      "types": "./dist/soft/streams.d.ts",
+      "import": "./dist/soft/streams.js"
+    },
+    "./soft/node-streams": {
+      "types": "./dist/soft/node-streams.d.ts",
+      "import": "./dist/soft/node-streams.js"
+    },
     "./src/*": "./src/*"
   },
-  "files": ["dist", "src", "protocol", "soft", "sidecar/bin", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "src",
+    "protocol",
+    "soft",
+    "sidecar/bin",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build:sidecars": "node scripts/build-sidecars.mjs",
     "smoke": "node --experimental-strip-types harness/smoke.mjs",
@@ -41,7 +85,15 @@
     "node-pty": "^1.1.0",
     "typescript": "^5.9.3"
   },
-  "engines": {"node": ">=22.6"},
-  "peerDependencies": {"node-pty": "^1.0.0"},
-  "peerDependenciesMeta": {"node-pty": {"optional": true}}
+  "engines": {
+    "node": ">=22.6"
+  },
+  "peerDependencies": {
+    "node-pty": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "node-pty": {
+      "optional": true
+    }
+  }
 }
