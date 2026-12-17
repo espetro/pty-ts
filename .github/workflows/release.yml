@@ -79,6 +79,8 @@ jobs:
           name: pty-ts-${{ github.sha }}
           path: sidecar/bin/
       - run: npm install --ignore-scripts
+      - name: restore executable bits lost by artifact download
+        run: chmod +x sidecar/bin/*/pty-ts-sidecar*
       - name: publish to npm
         run: npm publish --access public
         env:
@@ -95,6 +97,8 @@ jobs:
         with:
           name: pty-ts-${{ github.sha }}
           path: sidecar/bin/
+      - name: restore executable bits lost by artifact download
+        run: chmod +x sidecar/bin/*/pty-ts-sidecar*
       - name: package sidecar archives
         run: |
           for dir in sidecar/bin/*/; do
