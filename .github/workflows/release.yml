@@ -40,9 +40,7 @@ jobs:
       - run: npm install
       - run: npm i --no-save scriptc@${SCRIPTC_VERSION}
       - name: build all sidecar targets
-        run: npx scriptc --version && node scripts/build-sidecars.mjs
-        env:
-          PATH: ${{ github.workspace }}/node_modules/.bin:$PATH
+        run: node node_modules/scriptc/launcher.mjs --version && node scripts/build-sidecars.mjs
       - name: smoke test the linux x64 sidecar
         run: |
           PTYLIB_SIDECAR=sidecar/bin/linux-x64-gnu/ptylib-sidecar node --experimental-strip-types harness/smoke.mjs
