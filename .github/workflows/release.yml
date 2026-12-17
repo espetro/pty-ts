@@ -78,6 +78,7 @@ jobs:
         with:
           name: ptylib-${{ github.sha }}
           path: sidecar/bin/
+      - run: npm install --ignore-scripts
       - name: publish to npm
         run: npm publish --access public
         env:

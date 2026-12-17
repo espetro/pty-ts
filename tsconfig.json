@@ -11,6 +11,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "protocol/**/*.ts"],
+  "include": ["src/**/*.ts", "protocol/**/*.ts", "soft/**/*.ts"],
   "exclude": ["src/ffi-decls.d.ts", "sidecar"]
 }
