@@ -1,6 +1,6 @@
 {
   "name": "pty-ts",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Pseudo-terminals for runtimes that cannot load native addons: a small sidecar process instead of N-API",
   "type": "module",
   "license": "MIT",
