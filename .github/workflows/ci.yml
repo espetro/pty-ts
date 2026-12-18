@@ -50,9 +50,23 @@ jobs:
     # inside ConPTY on GitHub-hosted runners (see repo issues); needs a real
     # Windows desktop session to debug.
     continue-on-error: true
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: pywinpty discriminator probe
+        # pywinpty ships the mature ConPTY binding used by production terminals.
+        # If it round-trips interactive cmd on this runner while our shim fails,
+        # the environment is fine and the defect is ours; if it fails the same
+        # way, the runner really cannot host interactive ConPTY.
+        shell: bash
+        run: |
+          python -m pip install --quiet pywinpty
+          python sidecar/zig/pywinpty_probe.py || echo pywinpty-exit-$?
+        continue-on-error: true
       - name: install zig
         shell: pwsh
         run: |
